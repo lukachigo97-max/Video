@@ -73,12 +73,12 @@ def bgr(rgb):
 
 def caption_ass(path):
     ka_size, en_size = 74, 40
-    ka_y, en_y = 1505, 1590
+    ka_y, en_y = 1505, 1562
     head = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {W}
 PlayResY: {H}
-WrapStyle: 2
+WrapStyle: 0
 ScaledBorderAndShadow: yes
 
 [V4+ Styles]
@@ -125,7 +125,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             continue
         ev.append(
             f"Dialogue: 0,{ass_time(a)},{ass_time(b)},EN,,0,0,0,,"
-            "{\\pos(%d,%d)\\fad(80,80)}%s" % (W // 2, en_y, text)
+            "{\\an8\\pos(%d,%d)\\fad(80,80)}%s" % (W // 2, en_y, text)
         )
 
     with open(path, "w", encoding="utf-8") as f:
@@ -297,11 +297,12 @@ def main():
     last = "vc"
     for k, (p, a, b, fade) in enumerate(ovs):
         idx = k + 1
-        fd = 0.18 if fade else 0.0
+        fd = 0.18
         chain = f"[{idx}:v]format=rgba"
-        if fade:
-            chain += (f",fade=t=in:st={a:.3f}:d={fd}:alpha=1"
-                      f",fade=t=out:st={max(a, b - fd):.3f}:d={fd}:alpha=1")
+        if fade in (True, "in"):
+            chain += f",fade=t=in:st={a:.3f}:d={fd}:alpha=1"
+        if fade in (True, "out"):
+            chain += f",fade=t=out:st={max(a, b - fd):.3f}:d={fd}:alpha=1"
         chain += f"[o{k}]"
         fc.append(chain)
         fc.append(f"[{last}][o{k}]overlay=0:0:enable='between(t,{a:.3f},{b:.3f})'[w{k}]")
@@ -318,13 +319,13 @@ def main():
         "loudnorm=I=-14:TP=-1.5:LRA=9,aresample=48000[aout]"
     )
 
-    cmd = ["ffmpeg", "-v", "error", "-stats", "-y", "-i", BASE]
+    cmd = ["ffmpeg", "-v", "error", "-y", "-i", BASE]
     for p, *_ in ovs:
         cmd += ["-loop", "1", "-framerate", str(FPS), "-t", f"{TOTAL:.3f}", "-i", p]
     cmd += [
         "-filter_complex", ";".join(fc),
         "-map", "[vout]", "-map", "[aout]",
-        "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-profile:v", "high",
+        "-c:v", "libx264", "-preset", os.environ.get("PRESET", "slow"), "-crf", os.environ.get("CRF", "19"), "-profile:v", "high",
         "-pix_fmt", "yuv420p", "-r", str(FPS),
         "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
         "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
