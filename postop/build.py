@@ -209,24 +209,26 @@ def shade_png():
     p = os.path.join(WORK, "shade.png")
     y = np.linspace(0, 1, H)[:, None]
     x = np.linspace(-1, 1, W)[None, :]
-    top = 1 - 0.22 * np.clip((0.45 - y) / 0.45, 0, 1) ** 1.4
+    top = 1 - 0.14 * np.clip((0.45 - y) / 0.45, 0, 1) ** 1.4
     r = np.sqrt((x * 0.9) ** 2 + ((y - 0.55) * 1.6) ** 2)
-    vig = 1 - 0.22 * np.clip(r - 0.45, 0, 1) ** 1.5
+    vig = 1 - 0.15 * np.clip(r - 0.45, 0, 1) ** 1.5
     a = (np.clip(top * vig, 0, 1) * 255).astype(np.uint8)
     Image.fromarray(np.dstack([a, a, a])).save(p)
     return p
 
 
-GRADE = "eq=contrast=1.04:saturation=1.03,format=gbrp"
+TO_RGB = "scale=in_color_matrix=bt709:in_range=tv,format=gbrp"
+TO_YUV = "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p"
+GRADE = "curves=all='0/0 0.25/0.24 0.75/0.765 1/1'"
 WB = {}
 
 
-def wb_gains(clip, cap=1.12):
+def wb_gains(clip, cap=1.15):
     """Neutral white balance: pull bright low-saturation pixels (walls, gloves) to grey."""
     acc, n = np.zeros(3), 0
     for t in (0.5, 1.5, 3.0):
         r = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(t), "-i", src(clip), "-frames:v", "1",
-                            "-vf", "scale=270:480", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                            "-vf", "scale=270:480:in_color_matrix=bt709:in_range=tv,format=rgb24", "-f", "rawvideo", "-"],
                            capture_output=True)
         if len(r.stdout) != 270 * 480 * 3:
             continue
@@ -238,7 +240,9 @@ def wb_gains(clip, cap=1.12):
         return (1.0, 1.0, 1.0)
     m = acc / n
     g = np.clip(m.mean() / m, 1 / cap, cap)
-    return tuple(1 + 0.8 * (g - 1))
+    if g[0] > g[2]:  # never warm a shot up
+        g[0] = g[2] = (g[0] + g[2]) / 2
+    return tuple(g)  # full neutralisation: whites become white, no yellow cast
 
 
 def render_segment(i, clip, ss, nframes, zoom0, zoom1, speed):
@@ -251,10 +255,10 @@ def render_segment(i, clip, ss, nframes, zoom0, zoom1, speed):
     vf = (f"[0:v]setpts=(PTS-STARTPTS)/{speed},fps={FPS},"
           f"scale=w='trunc({W}*{zexpr}/2)*2':h=-2:eval=frame:flags=bicubic,"
           f"crop={W}:{H}:(iw-{W})/2:(ih-{H})/2.6,"
-          f"colorchannelmixer=rr={rg:.4f}:gg={gg:.4f}:bb={bg:.4f},{GRADE}[g];"
-          f"[1:v]format=gbrp[s];[g][s]blend=all_mode=multiply,format=yuv420p")
+          f"{TO_RGB},colorchannelmixer=rr={rg:.4f}:gg={gg:.4f}:bb={bg:.4f},{GRADE}[g];"
+          f"[1:v]format=gbrp[s];[g][s]blend=all_mode=multiply,{TO_YUV}")
     run(["ffmpeg", "-v", "error", "-y", "-ss", f"{ss:.3f}", "-i", src(clip), "-i", SHADE,
-         "-filter_complex", vf, "-frames:v", str(nframes), "-an",
+         "-filter_complex", vf, "-frames:v", str(nframes), "-an", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", 
          "-c:v", "libx264", "-crf", "12", "-preset", "ultrafast", "-threads", "2", out])
     return out
 
@@ -576,12 +580,14 @@ def ease(x):
 
 def composite(base, caps, total_frames, audio):
     seg = Segmenter(SEG_MODEL) if SEG_MODEL else None
-    dec = subprocess.Popen(["ffmpeg", "-v", "error", "-i", base, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+    dec = subprocess.Popen(["ffmpeg", "-v", "error", "-i", base, "-vf",
+                            "scale=in_color_matrix=bt709:in_range=tv,format=rgb24", "-f", "rawvideo", "-"],
                            stdout=subprocess.PIPE)
     enc = subprocess.Popen(
         ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
          "-r", str(FPS), "-i", "-", "-i", audio, "-map", "0:v", "-map", "1:a",
-         "-c:v", "libx264", "-crf", "21", "-preset", "slow", "-profile:v", "high", "-pix_fmt", "yuv420p",
+         "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", 
+         "-c:v", "libx264", "-crf", "21", "-preset", "slow", "-profile:v", "high",
          "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", OUT],
         stdin=subprocess.PIPE)
     layers = {}
