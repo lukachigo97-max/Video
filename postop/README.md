@@ -5,7 +5,7 @@ The style follows the client's reference reel:
 - Giant cream condensed caps (Georgian Mtavruli, squashed) with small slanted serif words tucked into them, one phrase at a time, timed to the speech.
 - The big word sits **behind the speaker's head**. MediaPipe person segmentation runs on every frame.
 - Hand-drawn arrows point at the b-roll. A red strike-through crosses out the "don'ts" (nicotine, alcohol, heavy load, sun).
-- The grade is warm and low-key, with film grain and a darkened top so the type reads on bright walls.
+- Natural grade: per-clip neutral white balance, light contrast and a soft vignette. The don'ts section uses red type.
 - Pauses are trimmed into jump cuts that alternate wide and punched-in framing. A slow push-in runs on every shot, and the whole video plays at 1.08× with pitch preserved.
 - Soft pop/whoosh SFX are synthesized in code. The voice is cleaned up and normalized to about −14 LUFS.
 

@@ -29,7 +29,8 @@ os.makedirs(WORK, exist_ok=True)
 W, H, FPS = 1080, 1920, 30
 SPEED = 1.08          # gentle pace-up, pitch preserved
 SR = 48000
-CREAM = (236, 226, 182)
+CREAM = (244, 236, 206)
+RED = (226, 38, 32)
 ZOOMS = (1.0, 1.13)   # alternate framing on every jump cut
 
 # ------------------------------------------------------------------ edit
@@ -81,12 +82,12 @@ SECTIONS = [
         (12.88, 16.90, [("s", "ნაკლები"), ("b", "ᲨᲔᲨᲣᲞᲔᲑᲐ")], dict(behind=B)),
         (17.30, 19.80, [("s", "საბოლოო"), ("b", "ᲨᲔᲓᲔᲒᲘ"), ("s2", "უფრო სწრაფად")], dict(behind=B)),
     ], broll=[(11.80, 12.80, "IMG_7585", 2.2)]),
-    dict(clip=CLIP["turn"], ranges=[(3.35, 7.30)], captions=[
+    dict(color=RED, clip=CLIP["turn"], ranges=[(3.35, 7.30)], captions=[
         (3.42, 5.24, [("s", "ახლა კი"), ("b", "ᲠᲩᲔᲕᲔᲑᲘ")], dict(behind=B, whoosh=True)),
         (5.24, 6.24, [("s", "როგორ"), ("b", "ᲐᲠ ᲣᲜᲓᲐ")], dict(behind=B)),
         (6.24, 7.30, [("s", "მოიქცეთ"), ("b", "ᲝᲞᲔᲠᲐᲪᲘᲘᲡ"), ("s2", "შემდეგ")], dict(behind=B)),
     ], broll=[]),
-    dict(clip=CLIP["dont1"], ranges=[(0.25, 10.20)], captions=[
+    dict(color=RED, clip=CLIP["dont1"], ranges=[(0.25, 10.20)], captions=[
         (0.34, 1.30, [("s", "პირველი"), ("n", "01")], dict(behind=B, whoosh=True)),
         (1.34, 3.30, [("s", "თავი"), ("b", "ᲨᲔᲘᲙᲐᲕᲔᲗ")], dict(behind=B)),
         (3.32, 4.10, [("b", "ᲜᲘᲙᲝᲢᲘᲜᲘ")], dict(strike=True, arrow=(250, 760, 420, 1040, -0.3))),
@@ -94,14 +95,14 @@ SECTIONS = [
         (5.84, 8.42, [("s", "ანელებს"), ("b", "ᲨᲔᲮᲝᲠᲪᲔᲑᲐᲡ")], dict(behind=B)),
         (8.76, 10.20, [("s", "და საბოლოოდ"), ("b", "ᲭᲠᲘᲚᲝᲑᲐᲡ")], dict(behind=B)),
     ], broll=[(3.32, 5.40, "IMG_7604", 0.1)]),
-    dict(clip=CLIP["dont2"], ranges=[(0.10, 13.10)], captions=[
+    dict(color=RED, clip=CLIP["dont2"], ranges=[(0.10, 13.10)], captions=[
         (0.18, 1.30, [("s", "მეორე"), ("n", "02")], dict(behind=B, whoosh=True)),
         (1.38, 5.20, [("s", "ინტენსიური"), ("b", "ᲓᲐᲢᲕᲘᲠᲗᲕᲐ")], dict(behind=B, strike=True)),
         (5.30, 7.06, [("s", "როგორც"), ("b", "ᲕᲐᲠᲯᲘᲨᲘ")], dict(behind=B, strike=True)),
         (7.06, 9.30, [("s", "ასევე"), ("b", "ᲛᲫᲘᲛᲔ"), ("s2", "ნივთების აწევა")], dict(arrow=(800, 830, 660, 1180, 0.35))),
         (11.90, 13.10, [("b", "ᲜᲐᲬᲘᲑᲣᲠᲔᲑᲘ")], dict(behind=B)),
     ], broll=[(7.06, 10.60, "IMG_7599", 0.0)]),
-    dict(clip=CLIP["dont3"], ranges=[(0.95, 5.62), (15.40, 23.30)], captions=[
+    dict(color=RED, clip=CLIP["dont3"], ranges=[(0.95, 5.62), (15.40, 23.30)], captions=[
         (1.30, 2.50, [("s", "მესამე"), ("n", "03")], dict(behind=B, whoosh=True)),
         (2.56, 4.34, [("s", "მოარიდეთ"), ("b", "ᲜᲐᲬᲘᲑᲣᲠᲔᲑᲘ")], dict(behind=B)),
         (4.34, 5.62, [("s", "მზის"), ("b", "ᲡᲮᲘᲕᲔᲑᲡ")], dict(behind=B, strike=True)),
@@ -192,10 +193,10 @@ def build_timeline():
         for t0, t1, lines, opts in sec["captions"]:
             f0, f1 = to_f(t0), to_f(t1)
             if f1 - f0 >= 6:
-                caps.append(dict(lines=lines, opts=opts, F0=f0, F1=f1))
+                caps.append(dict(lines=lines, opts=opts, F0=f0, F1=f1, color=sec.get("color", CREAM)))
     last = pieces[-1]
     end_n = round(END_HOLD * FPS)
-    caps.append(dict(lines=END_CAPTION, opts=dict(behind=True, end=True), F0=F, F1=F + end_n))
+    caps.append(dict(lines=END_CAPTION, opts=dict(behind=True, end=True), F0=F, F1=F + end_n, color=CREAM))
     return pieces, brolls, caps, F, F + end_n
 
 
@@ -208,27 +209,50 @@ def shade_png():
     p = os.path.join(WORK, "shade.png")
     y = np.linspace(0, 1, H)[:, None]
     x = np.linspace(-1, 1, W)[None, :]
-    top = 1 - 0.62 * np.clip((0.52 - y) / 0.52, 0, 1) ** 1.25
+    top = 1 - 0.22 * np.clip((0.45 - y) / 0.45, 0, 1) ** 1.4
     r = np.sqrt((x * 0.9) ** 2 + ((y - 0.55) * 1.6) ** 2)
-    vig = 1 - 0.45 * np.clip(r - 0.35, 0, 1) ** 1.5
+    vig = 1 - 0.22 * np.clip(r - 0.45, 0, 1) ** 1.5
     a = (np.clip(top * vig, 0, 1) * 255).astype(np.uint8)
     Image.fromarray(np.dstack([a, a, a])).save(p)
     return p
 
 
-GRADE = ("eq=contrast=1.05:saturation=0.72,"
-         "curves=r='0/0.06 0.5/0.53 1/0.95':g='0/0.05 0.5/0.48 1/0.9':b='0/0.04 0.5/0.40 1/0.78',"
-         "format=gbrp")
+GRADE = "eq=contrast=1.04:saturation=1.03,format=gbrp"
+WB = {}
+
+
+def wb_gains(clip, cap=1.12):
+    """Neutral white balance: pull bright low-saturation pixels (walls, gloves) to grey."""
+    acc, n = np.zeros(3), 0
+    for t in (0.5, 1.5, 3.0):
+        r = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(t), "-i", src(clip), "-frames:v", "1",
+                            "-vf", "scale=270:480", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                           capture_output=True)
+        if len(r.stdout) != 270 * 480 * 3:
+            continue
+        q = np.frombuffer(r.stdout, np.uint8).reshape(-1, 3).astype(np.float64)
+        sel = q[(q.sum(1) > 480) & (q.max(1) - q.min(1) < 50)]
+        acc += sel.sum(0)
+        n += len(sel)
+    if n < 500:
+        return (1.0, 1.0, 1.0)
+    m = acc / n
+    g = np.clip(m.mean() / m, 1 / cap, cap)
+    return tuple(1 + 0.8 * (g - 1))
 
 
 def render_segment(i, clip, ss, nframes, zoom0, zoom1, speed):
     out = os.path.join(WORK, f"seg{i:03d}.mp4")
     d = nframes / FPS
     zexpr = f"({zoom0}+({zoom1}-{zoom0})*t/{d:.3f})"
+    if clip not in WB:
+        WB[clip] = wb_gains(clip)
+    rg, gg, bg = WB[clip]
     vf = (f"[0:v]setpts=(PTS-STARTPTS)/{speed},fps={FPS},"
           f"scale=w='trunc({W}*{zexpr}/2)*2':h=-2:eval=frame:flags=bicubic,"
-          f"crop={W}:{H}:(iw-{W})/2:(ih-{H})/2.6,{GRADE}[g];"
-          f"[1:v]format=gbrp[s];[g][s]blend=all_mode=multiply,noise=alls=6:allf=t,format=yuv420p")
+          f"crop={W}:{H}:(iw-{W})/2:(ih-{H})/2.6,"
+          f"colorchannelmixer=rr={rg:.4f}:gg={gg:.4f}:bb={bg:.4f},{GRADE}[g];"
+          f"[1:v]format=gbrp[s];[g][s]blend=all_mode=multiply,format=yuv420p")
     run(["ffmpeg", "-v", "error", "-y", "-ss", f"{ss:.3f}", "-i", src(clip), "-i", SHADE,
          "-filter_complex", vf, "-frames:v", str(nframes), "-an",
          "-c:v", "libx264", "-crf", "12", "-preset", "ultrafast", "-threads", "2", out])
@@ -402,29 +426,29 @@ def text_img(text, font, fill, squash=1.0, slant=0.0):
     return im.crop(bbox) if bbox else im
 
 
-def big_img(text, number=False, maxw=1000, maxh=300):
+def big_img(text, color, number=False, maxw=1000, maxh=300):
     if number:
-        im = text_img(text, gfont("Anton-Regular.ttf", 460), CREAM)
+        im, sq = text_img(text, gfont("Anton-Regular.ttf", 460), color), 1.0
     else:
-        im = text_img(text, gfont("NotoSansGeorgian[wdth,wght].ttf", 420, [900, 62]), CREAM, squash=0.80)
-    s = min(maxw / im.width, maxh / im.height, 1.0)
-    return im.resize((int(im.width * s), int(im.height * s)), Image.LANCZOS)
+        im, sq = text_img(text, gfont("NotoSansGeorgian[wdth,wght].ttf", 420, [900, 62]), color), 0.80
+    s = min(maxw / (im.width * sq), maxh / im.height, 1.0)
+    return im.resize((int(im.width * sq * s), int(im.height * s)), Image.LANCZOS)
 
 
-def small_img(text, size=82):
-    return text_img(text, gfont("NotoSerifGeorgian[wdth,wght].ttf", size, [380, 70]), CREAM, slant=-0.22)
+def small_img(text, color, size=82):
+    return text_img(text, gfont("NotoSerifGeorgian[wdth,wght].ttf", size, [420, 70]), color, slant=-0.22)
 
 
-def caption_layer(lines, number_h=360):
+def caption_layer(lines, color=CREAM, number_h=360):
     """Compose one caption block. Returns (RGBA image, y offset of big word's centre)."""
     parts = []
     for kind, txt in lines:
         if kind == "b":
-            parts.append((kind, big_img(txt)))
+            parts.append((kind, big_img(txt, color)))
         elif kind == "n":
-            parts.append((kind, big_img(txt, number=True, maxh=number_h)))
+            parts.append((kind, big_img(txt, color, number=True, maxh=number_h)))
         else:
-            parts.append((kind, small_img(txt)))
+            parts.append((kind, small_img(txt, color)))
     bigw = max([im.width for k, im in parts if k in ("b", "n")] + [0])
     blockw = max([bigw] + [im.width for _, im in parts])
     # stack: small lines tuck into the big word (negative gap), like the reference
@@ -453,12 +477,12 @@ def caption_layer(lines, number_h=360):
     def shadowed(c):
         # soft shadow for legibility on bright walls
         sh = Image.new("RGBA", c.size, (20, 12, 6, 0))
-        sh.putalpha(c.split()[3].filter(ImageFilter.GaussianBlur(16)).point(lambda v: int(v * 0.55)))
+        sh.putalpha(c.split()[3].filter(ImageFilter.GaussianBlur(12)).point(lambda v: int(v * 0.78)))
         return Image.alpha_composite(sh, c)
     return shadowed(back), shadowed(front), big_c
 
 
-def arrow_frames(x0, y0, x1, y1, bend, n=8, width=9):
+def arrow_frames(x0, y0, x1, y1, bend, color=CREAM, n=8, width=9):
     """Hand-drawn style curved arrow, progressively revealed over n frames."""
     mx, my = (x0 + x1) / 2, (y0 + y1) / 2
     dx, dy = x1 - x0, y1 - y0
@@ -475,7 +499,7 @@ def arrow_frames(x0, y0, x1, y1, bend, n=8, width=9):
         m = max(2, int(len(pts) * k / n))
         im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(im)
-        d.line(pts[:m], fill=CREAM + (255,), width=width, joint="curve")
+        d.line(pts[:m], fill=color + (255,), width=width, joint="curve")
         if k == n:
             ex, ey = pts[-1]
             px, py = pts[-5]
@@ -483,7 +507,7 @@ def arrow_frames(x0, y0, x1, y1, bend, n=8, width=9):
             for s in (-1, 1):
                 a2 = ang + math.pi + s * 0.55
                 d.line([(ex, ey), (ex + 46 * math.cos(a2), ey + 46 * math.sin(a2))],
-                       fill=CREAM + (255,), width=width)
+                       fill=color + (255,), width=width)
         frames.append(np.asarray(im))
     return frames
 
@@ -502,13 +526,42 @@ class Segmenter:
     def person(self, frame):
         small = np.ascontiguousarray(np.asarray(Image.fromarray(frame).resize((432, 768))))
         r = self.seg.segment(self.mp.Image(image_format=self.mp.ImageFormat.SRGB, data=small))
-        bg = np.squeeze(r.confidence_masks[0].numpy_view())
-        m = np.clip((1 - bg - 0.35) / 0.3, 0, 1).astype(np.float32)
-        if self.prev is not None and self.prev.shape == m.shape:
-            m = 0.6 * m + 0.4 * self.prev
-        self.prev = m
-        im = Image.fromarray((m * 255).astype(np.uint8)).resize((W, H), Image.BILINEAR)
-        return np.asarray(im.filter(ImageFilter.GaussianBlur(2)), np.float32) / 255
+        # person = hair + body skin + face skin + clothes (class 5 "others" catches lamps etc.)
+        p = sum(np.squeeze(r.confidence_masks[c].numpy_view()) for c in (1, 2, 3, 4)).astype(np.float32)
+        p = np.clip((p - 0.3) / 0.4, 0, 1)
+        p = keep_main_blob(p)
+        # refine the coarse model mask so its edge follows the real head outline
+        g = np.asarray(Image.fromarray(frame).convert("L").resize((540, 960)), np.float32) / 255
+        p = np.asarray(Image.fromarray(p).resize((540, 960), Image.BILINEAR), np.float32)
+        q = guided_filter(g, p, 6, 1e-3)
+        q = np.clip((q - 0.5) * 3.5 + 0.5, 0, 1)
+        im = Image.fromarray((q * 255).astype(np.uint8)).resize((W, H), Image.BICUBIC)
+        return np.asarray(im, np.float32) / 255
+
+
+def keep_main_blob(p):
+    """Drop detections not connected to the biggest person blob (lamps, door frames)."""
+    from scipy import ndimage
+    lab, n = ndimage.label(p > 0.5)
+    if n <= 1:
+        return p
+    sizes = ndimage.sum(np.ones_like(p), lab, range(1, n + 1))
+    keep = lab == (1 + int(np.argmax(sizes)))
+    keep = ndimage.binary_dilation(keep, iterations=6)
+    return p * keep
+
+
+def box(x, r):
+    c = np.cumsum(np.cumsum(np.pad(x, ((r + 1, r), (r + 1, r)), mode="edge"), 0), 1)
+    k = 2 * r + 1
+    return (c[k:, k:] - c[:-k, k:] - c[k:, :-k] + c[:-k, :-k]) / (k * k)
+
+
+def guided_filter(I, p, r, eps):
+    mI, mp = box(I, r), box(p, r)
+    a = (box(I * p, r) - mI * mp) / (box(I * I, r) - mI * mI + eps)
+    b = mp - a * mI
+    return box(a, r) * I + box(b, r)
 
 
 def head_top(mask):
@@ -550,7 +603,7 @@ def composite(base, caps, total_frames, audio):
             need_mask = seg is not None and o.get("behind")
             mask = seg.person(frame.astype(np.uint8)) if need_mask else None
             if ci not in layers:
-                back, front, bigc = caption_layer(c["lines"])
+                back, front, bigc = caption_layer(c["lines"], c["color"])
                 if o.get("end"):
                     ytop = 330
                 elif mask is not None:
@@ -560,7 +613,7 @@ def composite(base, caps, total_frames, audio):
                     ytop = 250
                 ytop = int(min(max(ytop, 150), 760))
                 layers[ci] = dict(back=back, front=front, bigc=bigc, y=ytop,
-                                  arrow=arrow_frames(*o["arrow"]) if o.get("arrow") else None)
+                                  arrow=arrow_frames(*o["arrow"], color=c["color"]) if o.get("arrow") else None)
             L = layers[ci]
             e = ease((k + 1) / 5)
             sc = 1.10 - 0.10 * e
@@ -569,7 +622,7 @@ def composite(base, caps, total_frames, audio):
             for which in ("back", "front"):
                 img = L[which]
                 if sc != 1.0:
-                    img = img.resize((int(img.width * sc), int(img.height * sc)), Image.BILINEAR)
+                    img = img.resize((int(img.width * sc), int(img.height * sc)), Image.BICUBIC)
                 x = (W - img.width) // 2
                 y = L["y"] - (img.height - L[which].height) // 2
                 arr = np.asarray(img, np.float32)
@@ -581,7 +634,8 @@ def composite(base, caps, total_frames, audio):
                     yy = int(cy * sc)
                     sx = int(bx * sc) - 20
                     ImageDraw.Draw(s_img).line([(sx, yy + 6), (sx + (bw * sc + 40) * prog, yy - 6)],
-                                               fill=(196, 52, 38, 255), width=max(10, int(bh * 0.07)))
+                                               fill=(255, 255, 255, 255) if c["color"] == RED else RED + (255,),
+                                               width=max(10, int(bh * 0.07)))
                     sarr = np.asarray(s_img, np.float32)
                     sa = sarr[..., 3:4] / 255
                     arr = arr.copy()
