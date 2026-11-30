@@ -5,7 +5,12 @@ The style follows the client's reference reel:
 - Giant cream condensed caps (Georgian Mtavruli, squashed) with small slanted serif words tucked into them, one phrase at a time, timed to the speech.
 - The big word sits **behind the speaker's head**. MediaPipe person segmentation runs on every frame.
 - Hand-drawn arrows point at the b-roll. A strike-through crosses out the "don'ts" (nicotine, alcohol, heavy load, sun): white on red type, red on cream.
-- Natural colour: HDR clips are tone-mapped to SDR and every conversion uses BT.709. Each clip gets full neutral white balance (it never adds warmth), plus a light S-curve and a soft vignette. The don'ts section uses red type.
+- Natural, consistent colour. HDR clips are tone-mapped to SDR, and every conversion uses BT.709. Each clip is then matched to the natural look of the iPhone's own SDR exports:
+  1. gray-balance curves neutralise the wall at every brightness;
+  2. a neutral-preserving 3x3 matrix matches skin and scrub colour (anchors found by segmentation);
+  3. a luma-only gamma matches face brightness.
+
+  `colorcheck.py` verifies skin and wall colour frame by frame. The don'ts section uses red type.
 - Pauses are trimmed into jump cuts that alternate wide and punched-in framing. A slow push-in runs on every shot, and the whole video plays at 1.08× with pitch preserved.
 - Soft pop/whoosh SFX are synthesized in code. The voice is cleaned up and normalized to about −14 LUFS.
 

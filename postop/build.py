@@ -245,18 +245,187 @@ def wb_gains(clip, cap=1.15):
     return tuple(g)  # full neutralisation: whites become white, no yellow cast
 
 
+# ------------------------------------------------------------------ colour matching
+# The iPhone originals are HDR; once tone-mapped their skin comes out pale and sallow,
+# while the clips exported through WhatsApp carry Apple's own natural SDR rendering.
+# Every clip is matched to that natural look with a 3x3 colour matrix solved from three
+# anchors found by segmentation in each shot: white wall -> neutral, skin -> reference
+# skin tone, blue scrubs -> reference scrub blue (exposure matched on the face).
+HDR_PREFIX = "IMG_"          # iPhone originals (HDR); the other clips are SDR exports
+MATS = {}
+CURVES = {}
+GAMMA = {}
+LUMA = np.array([0.2126, 0.7152, 0.0722])
+
+
+def clip_samples():
+    out = {}
+    for sec in SECTIONS:
+        ts = [a + (b - a) * k / 5 for a, b in sec["ranges"] for k in range(1, 5)]
+        out.setdefault(sec["clip"], []).extend(ts)
+        for t0, t1, c, bs in sec["broll"]:
+            out.setdefault(c, []).extend([bs + (t1 - t0) * k / 4 for k in range(4)])
+    return out
+
+
+def grab(clip, t, w=432, h=768):
+    r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.2f}", "-i", src(clip), "-frames:v", "1",
+                        "-vf", f"scale={w}:{h}:in_color_matrix=bt709:in_range=tv,format=rgb24",
+                        "-f", "rawvideo", "-"], capture_output=True)
+    if len(r.stdout) != w * h * 3:
+        return None
+    return np.frombuffer(r.stdout, np.uint8).reshape(h, w, 3)
+
+
+def gray_curve(px):
+    """Per-channel tone curves that make background near-greys neutral at every brightness."""
+    y = px.mean(1)
+    pts = [[(0.0, 0.0)] for _ in range(3)]
+    for lo, hi in zip(np.linspace(0.2, 0.9, 8), np.linspace(0.3, 1.0, 8)):
+        sel = px[(y >= lo) & (y < hi)]
+        if len(sel) < 150:
+            continue
+        m = sel.mean(0)
+        tgt = m.mean()
+        for ch in range(3):
+            pts[ch].append((float(m[ch]), float(np.clip(tgt, m[ch] - 0.08, m[ch] + 0.08))))
+    out = []
+    for ch in range(3):
+        pp = sorted(pts[ch]) + [(1.0, 1.0)]
+        mono = [pp[0]]
+        for x, v in pp[1:]:
+            if x > mono[-1][0] + 0.02 and v > mono[-1][1]:
+                mono.append((x, v))
+        out.append(mono)
+    return out
+
+
+def apply_curve(a, curve):
+    return np.stack([np.interp(a[:, ch], *zip(*curve[ch])) for ch in range(3)], 1)
+
+
+def anchors(seg, clip, times):
+    frames = []
+    for t in times:
+        fr = grab(clip, t)
+        if fr is not None:
+            small, cls = seg.classes(fr)
+            frames.append((small.reshape(-1, 3).astype(np.float64) / 255, cls.reshape(-1)))
+    bgpx = [a[(c == 0) & (a.max(1) - a.min(1) < 0.14)] for a, c in frames]
+    bgpx = np.concatenate(bgpx) if bgpx else np.zeros((0, 3))
+    curve = gray_curve(bgpx) if len(bgpx) > 2000 else [[(0.0, 0.0), (1.0, 1.0)]] * 3
+    wall, skin, scrub = [], [], []
+    for a, c in frames:
+        a = apply_curve(a, curve)
+        mx, mn = a.max(1), a.min(1)
+        y = a @ LUMA
+        wall.append(a[(c == 0) & (y > 0.45) & (mx - mn < 0.10)])
+        skin.append(a[(c == 3) & (a[:, 0] > a[:, 1]) & (a[:, 1] > a[:, 2]) & (y > 0.25) & (y < 0.9)])
+        scrub.append(a[(c == 4) & (a[:, 2] > a[:, 0] + 0.10)])
+    res = {"curve": curve}
+    for k, v in (("wall", wall), ("skin", skin), ("scrub", scrub)):
+        v = np.concatenate(v) if v else np.zeros((0, 3))
+        res[k] = np.median(v, 0) if len(v) > 400 else None
+    return res
+
+
+def solve_matrix(A, T, w, lam=0.02):
+    """Least-squares 3x3 M with M@A ~ T (columns = anchors), pulled towards identity."""
+    A, T, Wd = np.array(A).T, np.array(T).T, np.diag(w)
+    return (T @ Wd @ A.T + lam * np.eye(3)) @ np.linalg.inv(A @ Wd @ A.T + lam * np.eye(3))
+
+
+def wb_matrix(clip, M):
+    """After M, neutralise bright low-saturation pixels (fallback when no wall/skin anchors)."""
+    acc = []
+    for t in clip_samples().get(clip, [1.0])[:4]:
+        fr = grab(clip, t, 270, 480)
+        if fr is None:
+            continue
+        a = (fr.reshape(-1, 3).astype(np.float64) / 255) @ M.T
+        sel = a[(a @ LUMA > 0.55) & (a.max(1) - a.min(1) < 0.12)]
+        if len(sel) > 300:
+            acc.append(sel)
+    if not acc:
+        return M
+    m = np.concatenate(acc).mean(0)
+    g = np.clip(m.mean() / m, 0.87, 1.15)
+    return np.diag(g) @ M
+
+
+def compute_color_mats():
+    cache = os.path.join(WORK, "colormats.json")
+    if os.path.exists(cache):
+        d = json.load(open(cache))
+        MATS.update({k: np.array(v) for k, v in d["mats"].items()})
+        CURVES.update(d["curves"])
+        GAMMA.update(d["gamma"])
+        return
+    seg = Segmenter(SEG_MODEL)
+    samples = clip_samples()
+    anc = {c: anchors(seg, c, ts) for c, ts in samples.items()}
+    CURVES.update({c: an["curve"] for c, an in anc.items()})
+    ref = [anc[c] for c in anc if not c.startswith(HDR_PREFIX) and anc[c]["skin"] is not None]
+    def ratios(v):           # chromaticity normalised by luma (stable for saturated blues)
+        return v / (v @ LUMA)
+    skin_r = np.mean([ratios(r["skin"]) for r in ref], 0)
+    skin_y = np.mean([r["skin"] @ LUMA for r in ref])
+    scr = [ratios(r["scrub"]) for r in ref if r["scrub"] is not None]
+    scrub_r = np.mean(scr, 0) if scr else None
+    print("reference skin", np.round(skin_r, 3), "luma", round(skin_y, 3),
+          "scrub", None if scrub_r is None else np.round(scrub_r, 3))
+    hdr_mats = []
+    for c, an in anc.items():
+        if an["wall"] is None or an["skin"] is None:
+            continue
+        ys = an["skin"] @ LUMA
+        e = 1.0   # exposure is matched separately with a gamma (keeps whites white)
+        A, T, w = [], [], []
+        # greys stay grey at every level (the gray curves already neutralised the wall)
+        A.append(np.ones(3)); T.append(np.full(3, e)); w.append(60.0)
+        A.append(an["skin"]); T.append(skin_r * (ys * e) / (skin_r @ LUMA)); w.append(4.0)
+        if an["scrub"] is not None and scrub_r is not None:
+            sy = an["scrub"] @ LUMA
+            A.append(an["scrub"]); T.append(scrub_r * (sy * e) / (scrub_r @ LUMA)); w.append(0.3)
+        M = solve_matrix(A, T, w)
+        MATS[c] = M
+        cur = max(1e-3, float((M @ an["skin"]) @ LUMA))
+        gm = float(np.clip(np.log(skin_y) / np.log(cur), 0.8, 1.5))
+        GAMMA[c] = [gm, float(np.clip((skin_y / cur) ** 0.4, 0.8, 1.15))]
+        if c.startswith(HDR_PREFIX):
+            hdr_mats.append(M)
+    mean_hdr = np.mean(hdr_mats, 0) if hdr_mats else np.eye(3)
+    for c in anc:
+        if c not in MATS:   # b-roll without face/wall: generic HDR correction, then neutral WB
+            MATS[c] = wb_matrix(c, mean_hdr if c.startswith(HDR_PREFIX) else np.eye(3))
+    for c, M in sorted(MATS.items()):
+        print("colour", c[:14], np.round(M, 3).tolist())
+    for c in MATS:
+        hdr = [GAMMA[k] for k in list(GAMMA) if k.startswith(HDR_PREFIX)]
+        GAMMA.setdefault(c, np.mean(hdr, 0).tolist() if (c.startswith(HDR_PREFIX) and hdr) else [1.0, 1.0])
+    print("exposure (gamma, chroma)", {k[:10]: np.round(v, 3).tolist() for k, v in GAMMA.items()})
+    json.dump({"mats": {k: v.tolist() for k, v in MATS.items()}, "curves": CURVES, "gamma": GAMMA},
+              open(cache, "w"))
+
+
 def render_segment(i, clip, ss, nframes, zoom0, zoom1, speed):
     out = os.path.join(WORK, f"seg{i:03d}.mp4")
     d = nframes / FPS
     zexpr = f"({zoom0}+({zoom1}-{zoom0})*t/{d:.3f})"
-    if clip not in WB:
-        WB[clip] = wb_gains(clip)
-    rg, gg, bg = WB[clip]
+    M = MATS.get(clip, np.eye(3))
+    cv = CURVES.get(clip, [[(0, 0), (1, 1)]] * 3)
+    gray = "curves=" + ":".join(f"{ch}='" + " ".join(f"{x:.4f}/{v:.4f}" for x, v in cv[k]) + "'"
+                                for k, ch in enumerate("rgb"))
+    gm, kc = GAMMA.get(clip, [1.0, 1.0])
+    # luma-only exposure match (face brightness) + matching chroma scale, greys untouched
+    expo = (f"lutyuv=y='clip(16+219*pow(max(val-16\\,0)/219\\,{gm:.4f})\\,16\\,235)'"
+            f":u='clip(128+(val-128)*{kc:.4f}\\,16\\,240)':v='clip(128+(val-128)*{kc:.4f}\\,16\\,240)'")
+    mix = ":".join(f"{a}{b}={M[i_, j_]:.4f}" for i_, a in enumerate("rgb") for j_, b in enumerate("rgb"))
     vf = (f"[0:v]setpts=(PTS-STARTPTS)/{speed},fps={FPS},"
           f"scale=w='trunc({W}*{zexpr}/2)*2':h=-2:eval=frame:flags=bicubic,"
           f"crop={W}:{H}:(iw-{W})/2:(ih-{H})/2.6,"
-          f"{TO_RGB},colorchannelmixer=rr={rg:.4f}:gg={gg:.4f}:bb={bg:.4f},{GRADE}[g];"
-          f"[1:v]format=gbrp[s];[g][s]blend=all_mode=multiply,{TO_YUV}")
+          f"{TO_RGB},{gray},colorchannelmixer={mix},{GRADE}[g];"
+          f"[1:v]format=gbrp[s];[g][s]blend=all_mode=multiply,{TO_YUV},{expo}")
     run(["ffmpeg", "-v", "error", "-y", "-ss", f"{ss:.3f}", "-i", src(clip), "-i", SHADE,
          "-filter_complex", vf, "-frames:v", str(nframes), "-an", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", 
          "-c:v", "libx264", "-crf", "12", "-preset", "ultrafast", "-threads", "2", out])
@@ -527,6 +696,13 @@ class Segmenter:
         self.seg = vision.ImageSegmenter.create_from_options(o)
         self.prev = None
 
+    def classes(self, frame):
+        """Per-pixel class map at 432x768: 0 bg, 1 hair, 2 body skin, 3 face skin, 4 clothes, 5 other."""
+        small = np.ascontiguousarray(np.asarray(Image.fromarray(frame).resize((432, 768))))
+        r = self.seg.segment(self.mp.Image(image_format=self.mp.ImageFormat.SRGB, data=small))
+        conf = np.stack([np.squeeze(m.numpy_view()) for m in r.confidence_masks])
+        return small, conf.argmax(0)
+
     def person(self, frame):
         small = np.ascontiguousarray(np.asarray(Image.fromarray(frame).resize((432, 768))))
         r = self.seg.segment(self.mp.Image(image_format=self.mp.ImageFormat.SRGB, data=small))
@@ -677,6 +853,7 @@ if __name__ == "__main__":
     SHADE = shade_png()
     base = os.path.join(WORK, "base.mp4")
     if "--keep-base" not in sys.argv or not os.path.exists(base):
+        compute_color_mats()
         base = render_base(pieces, brolls, total)
     audio = render_audio(pieces, caps, brolls, total)
     composite(base, caps, total, audio)
