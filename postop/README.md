@@ -5,12 +5,13 @@ The style follows the client's reference reel:
 - Giant cream condensed caps (Georgian Mtavruli, squashed) with small slanted serif words tucked into them, one phrase at a time, timed to the speech.
 - The big word sits **behind the speaker's head**. MediaPipe person segmentation runs on every frame.
 - Hand-drawn arrows point at the b-roll. A strike-through crosses out the "don'ts" (nicotine, alcohol, heavy load, sun): white on red type, red on cream.
-- Natural, consistent colour. HDR clips are tone-mapped to SDR, and every conversion uses BT.709. Each clip is then matched to the natural look of the iPhone's own SDR exports:
-  1. gray-balance curves neutralise the wall at every brightness;
-  2. a neutral-preserving 3x3 matrix matches skin and scrub colour (anchors found by segmentation);
-  3. a luma-only gamma matches face brightness.
+- Natural, consistent colour. HDR clips are tone-mapped to SDR, and every conversion uses BT.709. Each talking clip then gets its own 3D LUT that matches it to one reference look (the SDR white-room takes):
+  1. segmentation splits frames into skin, scrubs, T-shirt, hair and wall;
+  2. luminance quantiles of each region are paired with the reference, so tone and colour match together;
+  3. a regularised cubic colour polynomial is fitted to the pairs and baked into a `.cube` LUT.
 
-  `colorcheck.py` verifies skin and wall colour frame by frame. The don'ts section uses red type.
+  B-roll gets a gentle generic version of the same correction. `colorcheck.py` verifies colour frame by frame.
+- Small words always sit above the big word, never over the face. The don'ts section uses red type.
 - Pauses are trimmed into jump cuts that alternate wide and punched-in framing. A slow push-in runs on every shot, and the whole video plays at 1.08× with pitch preserved.
 - Soft pop/whoosh SFX are synthesized in code. The voice is cleaned up and normalized to about −14 LUFS.
 
@@ -49,7 +50,7 @@ Everything lives in `SECTIONS` at the top of `build.py`. Times are in seconds of
 - `s`: small serif line above the big word.
 - `b`: big word (use Mtavruli capitals).
 - `n`: big number.
-- `s2`: small line under the big word.
+- `s2`: second small line, right-aligned, also above the big word.
 - `behind=True`: the big word goes behind the head.
 - `strike=True`: red strike-through.
 - `arrow=(x0, y0, x1, y1, bend)`: arrow drawn in frame pixels.
