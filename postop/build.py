@@ -30,6 +30,7 @@ W, H, FPS = 1080, 1920, 30
 SPEED = 1.08          # gentle pace-up, pitch preserved
 SR = 48000
 CREAM = (244, 236, 206)
+SFX_POPS = False      # caption "pop" sounds; off for a cleaner, more professional mix
 RED = (226, 38, 32)
 ZOOMS = (1.0, 1.13)   # alternate framing on every jump cut
 
@@ -474,11 +475,12 @@ def render_audio(pieces, caps, brolls, total_frames):
     pop = sfx_pop(rng)
     whoosh = sfx_whoosh(rng)
     for c in caps:
-        add(pop, c["F0"], 0.10)
+        if SFX_POPS:
+            add(pop, c["F0"], 0.10)
         if c["opts"].get("whoosh") or c["opts"].get("end"):
-            add(whoosh, max(0, c["F0"] - 8), 0.16)
+            add(whoosh, max(0, c["F0"] - 8), 0.12)
     for b in brolls:
-        add(whoosh, max(0, b["F0"] - 8), 0.12)
+        add(whoosh, max(0, b["F0"] - 8), 0.09)
     mix = np.clip(mix, -0.99, 0.99)
     pre = os.path.join(WORK, "mix_pre.wav")
     write_wav(pre, mix)

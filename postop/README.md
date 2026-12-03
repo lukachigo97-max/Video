@@ -13,7 +13,7 @@ The style follows the client's reference reel:
   B-roll gets a gentle generic version of the same correction. `colorcheck.py` verifies colour frame by frame.
 - Small words always sit above the big word, never over the face. The don'ts section uses red type.
 - Pauses are trimmed into jump cuts that alternate wide and punched-in framing. A slow push-in runs on every shot, and the whole video plays at 1.08× with pitch preserved.
-- Soft pop/whoosh SFX are synthesized in code. The voice is cleaned up and normalized to about −14 LUFS.
+- Clean sound design: soft synthesized whooshes only on section changes and b-roll cuts. Caption pops are off (`SFX_POPS`). The voice is cleaned up and normalized to about −14 LUFS.
 
 ## Build
 
