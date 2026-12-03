@@ -2,3 +2,4 @@
 *.work/
 assets/
 out/
+__pycache__/
