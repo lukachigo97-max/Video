@@ -1,0 +1,4 @@
+# build scratch and your generated media (keep these out of git)
+*.work/
+assets/
+out/

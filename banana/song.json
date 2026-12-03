@@ -1,0 +1,27 @@
+{
+  "title": "Banana Nana Dance",
+  "song": "song.mp3",
+  "end": 64.0,
+  "bpm": 120,
+  "snap_cuts_to_beat": true,
+  "dissolve_frames": 15,
+  "hard_cuts": [6],
+  "scenes": [
+    {"clip": "scene1.mp4", "start": 0.0,
+     "lyric": ["Ba-na-na, na-na-na!", "Do the banana cha-cha-cha!"]},
+    {"clip": "scene2.mp4", "start": 8.0,
+     "lyric": ["Shake to the left, shake to the right,", "banana dancing feels so right!"]},
+    {"clip": "scene3.mp4", "start": 16.0,
+     "lyric": ["Monkey see, monkey do,", "banana dance with me and you!"]},
+    {"clip": "scene4.mp4", "start": 24.0,
+     "lyric": ["Turn around, touch the ground,", "make a funny banana sound!"]},
+    {"clip": "scene5.mp4", "start": 32.0,
+     "lyric": ["Berry, berry, pineapple too,", "everybody knows what to do!"]},
+    {"clip": "scene6.mp4", "start": 40.0,
+     "lyric": ["Freeze, freeze, don't you move!", "Now jump back into the groove!"]},
+    {"clip": "scene7.mp4", "start": 48.0,
+     "lyric": ["Ba-na-na, na-na-na!", "Clap along, cha-cha-cha!"]},
+    {"clip": "scene8.mp4", "start": 56.0,
+     "lyric": ["Ba-na-na, na-na-na!", "One more banana cha-cha-cha!"]}
+  ]
+}
