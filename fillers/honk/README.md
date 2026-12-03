@@ -4,8 +4,8 @@ The speaker said "სიკვდილის" instead of "ქსოვილი
 replacement (see `../voicefix/`) didn't sound natural, so the word is masked instead:
 
 - `honk.py` synthesises a dual-tone car horn (412 + 517 Hz, buzzy saturated tone, short street
-  reflections, slightly softened highs so it sounds a few metres away), starts it at 21.90 s for
-  0.60 s, and ducks the wrong word underneath by −34 dB. Audio from 22.52 s onward ("კვდომა…")
+  reflections, softened highs), starts it at 21.90 s for
+  0.60 s, and mutes the wrong word completely; the horn is faint (about a quarter of the voice level) and muffled, like a car further down the street. Audio from 22.52 s onward ("კვდომა…")
   is untouched.
 - The caption still reads "ქსოვილის კვდომა".
 

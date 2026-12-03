@@ -48,7 +48,7 @@ env *= 1 + 0.06 * np.exp(-t / 0.05)                          # small initial "bl
 horn *= env
 
 # ---- distance: soften highs, add street reflections + short tail
-horn = sosfiltfilt(sos("lowpass", 3800), horn)
+horn = sosfiltfilt(sos("lowpass", 2400), horn)   # far away: highs mostly gone
 tail_len = int(0.9 * SR)
 out = np.zeros(n + tail_len)
 out[:n] += horn
@@ -63,16 +63,16 @@ rc = np.convolve(horn, ir)[:len(out)]
 rev[:len(rc)] = rc
 out += 0.05 * rev / (np.abs(rev).max() + 1e-9) * np.abs(horn).max() * 3
 
-# ---- level: a bit louder than the voice, like a car a few metres away
+# ---- level: faint, like a car further down the street (~16 dB below the v3 horn)
 voice_rms = np.sqrt((mono[int(20.3 * SR):int(21.8 * SR)] ** 2).mean())
 horn_rms = np.sqrt((out[:n] ** 2).mean())
-out *= voice_rms * 1.6 / horn_rms
+out *= voice_rms * 0.25 / horn_rms
 
-# ---- duck the wrong word under the horn (-34 dB), smooth 25 ms ramps
+# ---- mute the wrong word completely, smooth 25 ms ramps
 gain = np.ones(len(mono))
 a0, a1 = int(WORD[0] * SR), int(WORD[1] * SR)
 rmp = int(0.025 * SR)
-gain[a0:a1] = 10 ** (-34 / 20)
+gain[a0:a1] = 0.0
 gain[a0 - rmp:a0] = np.linspace(1, gain[a0], rmp)
 gain[a1:a1 + rmp] = np.linspace(gain[a0], 1, rmp)
 y = x * gain[:, None]
@@ -82,7 +82,7 @@ y[h0:h0 + len(out)] += out[:, None] * np.array([1.0, 0.92])[:ch]   # tiny stereo
 peak = np.abs(y).max()
 if peak > 0.98:
     y *= 0.98 / peak
-print("horn rms/voice rms = 1.6, peak %.2f" % peak)
+print("horn rms/voice rms = 0.25, peak %.2f" % peak)
 
 
 def save(p, sig, s=0.0, e=None):
