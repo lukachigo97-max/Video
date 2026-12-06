@@ -301,7 +301,11 @@ def subtitle(ka, en, name):
     for text, path, size, fill in ((ka, F_KA, 54, WHITE), (en.upper(), F_EN, 50, (178, 202, 240))):
         f = font(path, size)
         lines = [text]
-        if d.textlength(text, font=f) > W - 140:
+        for sz in range(size, size - 9, -2):  # shrink a little before wrapping
+            if d.textlength(text, font=font(path, sz)) <= W - 110:
+                f, size = font(path, sz), sz
+                break
+        if d.textlength(text, font=f) > W - 110:
             words = text.split(" ")
             best = min(range(1, len(words)), key=lambda k: abs(
                 d.textlength(" ".join(words[:k]), font=f) - d.textlength(" ".join(words[k:]), font=f)))
@@ -350,8 +354,10 @@ def compose(base):
         path, off = VOICE
         k = len(OVERLAYS) + 1
         args += ["-i", path]
-        ms = round(off * 1000)
-        fc.append(f"[{k}:a]adelay={ms}|{ms},apad,atrim=0:{TOTAL:.3f},"
+        # positive offset delays the voice, negative trims its leading silence
+        shift = (f"adelay={round(off * 1000)}:all=1" if off >= 0 else
+                 f"atrim=start={-off:.3f},asetpts=PTS-STARTPTS")
+        fc.append(f"[{k}:a]{shift},apad,atrim=0:{TOTAL:.3f},"
                   f"afade=t=out:st={TOTAL - 0.6:.3f}:d=0.6[aout]")
         amap = ["-map", "[aout]", "-c:a", "aac", "-b:a", "192k", "-ar", "48000"]
     args += ["-filter_complex", ";".join(fc), "-map", "[out]", "-t", f"{TOTAL:.3f}",
