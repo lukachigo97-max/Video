@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cadaver Course @ Total Charm School: fast-cut Instagram reel (1080x1920, 45 s, silent).
 
-Usage: python3 build.py <proxy_dir> <photo.jpeg> <work_dir> <output.mp4>
+Usage: python3 build.py <proxy_dir> <photo.jpeg> <work_dir> <output.mp4> [voice.wav]
 (set REUSE_SHOTS=1 to keep already-rendered shots in <work_dir> and only redo text/compose)
 <proxy_dir> holds IMG_xxxx.mp4 clips already scaled to 1080x1920 @ 30 fps.
 
@@ -15,7 +15,7 @@ import sys
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
-PROXY, PHOTO, WORK, OUT = sys.argv[1:5]
+PROXY, PHOTO, WORK, OUT = sys.argv[1:5]  # optional 5th: mastered voiceover wav
 HERE = os.path.dirname(os.path.abspath(__file__))
 os.makedirs(WORK, exist_ok=True)
 W, H, FPS = 1080, 1920, 30
@@ -188,20 +188,23 @@ def tape(lines, y, name, x=60):
 
 
 def chapter(num, en, ka, name):
-    """Chapter slate: huge outlined number + label, centred."""
+    """Compact chapter slate, lower left (keeps faces clear): outlined number + label tapes."""
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    fn = font(F_EN, 420)
-    d.text((W / 2, 860), num, font=fn, fill=(0, 0, 0, 0), anchor="mm",
-           stroke_width=6, stroke_fill=WHITE)
-    fe = font(F_EN, 150)
-    tw = d.textlength(en, font=fe)
-    d.rectangle((W / 2 - tw / 2 - 30, 1050, W / 2 + tw / 2 + 30, 1240), fill=INK + (235,))
-    d.text((W / 2, 1145), en, font=fe, fill=WHITE, anchor="mm")
-    fk = font(F_KA, 58)
-    tk = d.textlength(ka, font=fk)
-    d.rectangle((W / 2 - tk / 2 - 26, 1252, W / 2 + tk / 2 + 26, 1352), fill=BLUE)
-    d.text((W / 2, 1302), ka, font=fk, fill=WHITE, anchor="mm")
+    fn = font(F_EN, 250)
+    top = 1000
+    d.text((60, top + 125), num, font=fn, fill=(0, 0, 0, 0), anchor="lm",
+           stroke_width=5, stroke_fill=WHITE)
+    x = 60 + d.textlength(num, font=fn) + 30
+    fe = font(F_EN, 110)
+    bb = d.textbbox((0, 0), en, font=fe)
+    d.rectangle((x, top + 20, x + bb[2] - bb[0] + 44, top + 20 + bb[3] - bb[1] + 36), fill=INK + (235,))
+    d.text((x + 22 - bb[0], top + 38 - bb[1]), en, font=fe, fill=WHITE)
+    y2 = top + 20 + bb[3] - bb[1] + 44
+    fk = font(F_KA, 48)
+    bk = d.textbbox((0, 0), ka, font=fk)
+    d.rectangle((x, y2, x + bk[2] - bk[0] + 40, y2 + bk[3] - bk[1] + 30), fill=BLUE)
+    d.text((x + 20 - bk[0], y2 + 15 - bk[1]), ka, font=fk, fill=WHITE)
     p = os.path.join(WORK, name + ".png")
     im.save(p)
     return p
@@ -221,19 +224,20 @@ def label(text, y, name):
 
 
 def title_hook():
+    """Opening title in the lower part of the frame, so the face above stays visible."""
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    fe = font(F_EN, 230)
+    fe = font(F_EN, 170)
     for i, w in enumerate(["CADAVER", "COURSE"]):
-        y = 820 + i * 250
+        y = 1185 + i * 178
         tw = d.textlength(w, font=fe)
-        d.rectangle((W / 2 - tw / 2 - 28, y - 120, W / 2 + tw / 2 + 28, y + 128), fill=INK + (230,))
-        d.text((W / 2, y + 4), w, font=fe, fill=WHITE, anchor="mm")
-    fk = font(F_KA, 64)
+        d.rectangle((W / 2 - tw / 2 - 26, y - 88, W / 2 + tw / 2 + 26, y + 92), fill=INK + (230,))
+        d.text((W / 2, y + 3), w, font=fe, fill=WHITE, anchor="mm")
+    fk = font(F_KA, 56)
     ka = "კადავერ კურსი"
     tk = d.textlength(ka, font=fk)
-    d.rectangle((W / 2 - tk / 2 - 30, 1210, W / 2 + tk / 2 + 30, 1320), fill=BLUE)
-    d.text((W / 2, 1265), ka, font=fk, fill=WHITE, anchor="mm")
+    d.rectangle((W / 2 - tk / 2 - 28, 1468, W / 2 + tk / 2 + 28, 1564), fill=BLUE)
+    d.text((W / 2, 1516), ka, font=fk, fill=WHITE, anchor="mm")
     p = os.path.join(WORK, "hook.png")
     im.save(p)
     return p
@@ -285,7 +289,41 @@ def end_text():
     return p
 
 
+SUB_Y = 1330  # centre of the Georgian subtitle line; English sits under it
+
+
+def subtitle(ka, en, name):
+    """Voiceover subtitle: Georgian (white, heavy outline) over English (light blue).
+    Lines never shrink below a readable size; they wrap to two lines instead."""
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    y = SUB_Y
+    for text, path, size, fill in ((ka, F_KA, 54, WHITE), (en.upper(), F_EN, 50, (178, 202, 240))):
+        f = font(path, size)
+        lines = [text]
+        if d.textlength(text, font=f) > W - 140:
+            words = text.split(" ")
+            best = min(range(1, len(words)), key=lambda k: abs(
+                d.textlength(" ".join(words[:k]), font=f) - d.textlength(" ".join(words[k:]), font=f)))
+            lines = [" ".join(words[:best]), " ".join(words[best:])]
+        for ln in lines:
+            d.text((W / 2, y), ln, font=f, fill=fill, anchor="mm",
+                   stroke_width=7, stroke_fill=(0, 0, 0, 255))
+            y += size + 18
+        y += 2
+    # soft shadow under the lines for busy backgrounds
+    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    sh.putalpha(im.getchannel("A").point(lambda a: a * 0.55))
+    sh = sh.filter(ImageFilter.GaussianBlur(10))
+    out = Image.alpha_composite(sh, im)
+    p = os.path.join(WORK, name + ".png")
+    out.save(p)
+    return p
+
+
 # ---------------------------------------------------------------- timeline
+TOTAL = 45.0     # set by timeline
+VOICE = None     # (path to mastered voiceover wav, offset in seconds) or None
 OVERLAYS = []   # (png, start, end, slide)
 FLASHES = []    # times of white flash frames
 
@@ -307,16 +345,28 @@ def compose(base):
             fl.append(f"drawbox=x=0:y=0:w={W}:h={H}:color=white@{a}:t=fill:"
                       f"enable='between(t,{t0:.4f},{t0 + 1 / FPS - 0.001:.4f})'")
     fc.append(f"[{last}]{','.join(fl) + ',' if fl else ''}format=yuv420p[out]")
-    args += ["-filter_complex", ";".join(fc), "-map", "[out]", "-t", "45", "-r", str(FPS),
+    amap = ["-an"]
+    if VOICE:
+        path, off = VOICE
+        k = len(OVERLAYS) + 1
+        args += ["-i", path]
+        ms = round(off * 1000)
+        fc.append(f"[{k}:a]adelay={ms}|{ms},apad,atrim=0:{TOTAL:.3f},"
+                  f"afade=t=out:st={TOTAL - 0.6:.3f}:d=0.6[aout]")
+        amap = ["-map", "[aout]", "-c:a", "aac", "-b:a", "192k", "-ar", "48000"]
+    args += ["-filter_complex", ";".join(fc), "-map", "[out]", "-t", f"{TOTAL:.3f}",
+             "-r", str(FPS),
              "-c:v", "libx264", "-crf", "19", "-maxrate", "12M", "-bufsize", "24M",
              "-preset", "slow", "-profile:v", "high",
-             "-movflags", "+faststart", "-an", OUT]
+             "-movflags", "+faststart"] + amap + [OUT]
     subprocess.run(args, check=True)
 
 
 if __name__ == "__main__":
     import timeline  # noqa: E402  (shot list + overlays live in timeline.py)
-    timeline.setup(sys.modules[__name__])
+    off = timeline.setup(sys.modules[__name__])
+    if len(sys.argv) > 5:  # mastered voiceover wav (see voice.py)
+        VOICE = (sys.argv[5], off)
     total = sum(s[2] for s in SHOTS)
     print("total", round(total, 3))
     base = render_shots()
