@@ -13,9 +13,9 @@ SRC, WORK, OUT = sys.argv[1:4]
 os.makedirs(WORK, exist_ok=True)
 W, H, FPS = 1080, 1920, 30
 
-ROSE = (214, 96, 128)      # accent
-DARK = (30, 22, 34)
-GREY = (80, 72, 84)
+ROSE = (36, 96, 184)      # accent: matches the royal-blue scrubs
+DARK = (14, 26, 52)
+GREY = (70, 80, 100)
 WHITE = (255, 255, 255)
 
 F_EN_BLACK = "/usr/share/fonts/opentype/inter/Inter-Black.otf"
@@ -261,7 +261,7 @@ def end_card():
     gd = ImageDraw.Draw(grad)
     for y in range(H):  # darker towards the bottom for legibility
         a = int(60 + 150 * max(0, (y - 500) / (H - 500)))
-        gd.line([(0, y), (W, y)], fill=(25, 12, 22, a))
+        gd.line([(0, y), (W, y)], fill=(6, 16, 40, a))
     im = Image.alpha_composite(im, grad)
     d = ImageDraw.Draw(im)
     cy = 1080
@@ -282,7 +282,7 @@ def end_card():
     d.text((W / 2, y + 220), "Dr. Luka Chigogidze", font=font(F_EN_BLACK, 60), fill=WHITE, anchor="mm")
     d.text((W / 2, y + 290), "ექიმი ლუკა ჩიგოგიძე", font=font(F_KA_BOLD, 40), fill=WHITE, anchor="mm")
     d.text((W / 2, 1800), "Individual results may vary  ·  შედეგი ინდივიდუალურია",
-           font=font(F_KA, 24), fill=(225, 210, 218), anchor="mm")
+           font=font(F_KA, 24), fill=(210, 222, 240), anchor="mm")
     return save(im, "end")
 
 
