@@ -12,6 +12,7 @@ TOTAL = 49.0
 
 # (clip, source start, duration, punch-in). Comments: what is being said at that moment.
 # NEW_8048 is the clean (no burned caption) practical-session clip; used as short cutaways.
+# It is itself a montage (own cuts at 1.30, 2.43, ~3.95, 4.97, 6.10, 7.43 s): stay inside one take.
 SHOTS = [
     # ---- A "Cadaver courses give huge experience and knowledge to every student..."
     ("IMG_8039", 0.40, 0.95, False),     # face high in frame, title sits low
@@ -22,17 +23,17 @@ SHOTS = [
     ("IMG_8005", 3.00, 0.78, False),     # "resident"
     ("IMG_7832", 6.00, 1.60, False),     # "and early-career doctors"
     # ---- B "The knowledge and experience gained here help us with real patients..."
-    ("NEW_8048", 0.00, 1.30, False),     # group at the table
-    ("IMG_8039", 8.50, 1.50, False),
+    ("NEW_8048", 0.00, 1.26, False),     # group at the table (its own cut at 1.30)
+    ("IMG_8039", 8.50, 1.54, False),
     ("NEW_8048", 1.50, 0.90, False),     # gloves
-    ("IMG_7847", 2.00, 1.40, True),
-    ("IMG_8048", 17.00, 1.22, False),    # looking up into the camera
+    ("IMG_7847", 2.00, 1.52, True),
+    ("IMG_8048", 16.29, 1.10, False),    # looking up into the camera (its own cuts at 16.27, 17.40)
     # ---- C "That's why, at Total Charm School, we held two cadaver courses..."
     ("IMG_7831", 0.40, 1.43, False),     # banner: Cadaver class at Total Charm School
     ("IMG_7833", 14.00, 1.72, False),    # + "organised by" logo
     ("IMG_7826", 5.50, 1.71, False),     # "we held two cadaver courses"
     ("IMG_7828", 5.00, 1.28, False),     # "in surgery and dentistry"
-    ("NEW_8048", 6.40, 1.00, False),     # "interested participants"
+    ("NEW_8048", 6.35, 1.00, False),     # "interested participants" (cut at 7.43)
     ("IMG_7995", 1.50, 1.43, False),
     # ---- D "During the course we covered anatomical structures... then cadaver material"
     ("IMG_7996", 2.00, 1.42, False),     # 01 THEORY
@@ -45,14 +46,14 @@ SHOTS = [
     # ---- E "For me, as a doctor... special to see colleagues take their first steps"
     ("IMG_8039", 1.00, 2.15, True),      # instructor name
     ("IMG_8041", 3.00, 1.25, False),
-    ("IMG_7847", 3.80, 1.46, False),
-    ("IMG_7849", 9.30, 1.10, False),     # "to see how colleagues..."
+    ("IMG_7847", 3.50, 1.46, False),
+    ("IMG_7849", 9.30, 1.51, False),     # "to see how colleagues..."
     ("NEW_8048", 4.00, 0.88, False),     # "...take"
-    ("NEW_8048", 5.00, 1.49, False),     # "their first, thoughtful steps"
+    ("NEW_8048", 5.00, 1.08, False),     # "their first, thoughtful steps" (cut at 6.10)
     # ---- F "Through courses like these the right habits and safe approaches are formed"
     ("IMG_8039", 5.00, 1.60, False),
     ("IMG_8040", 4.50, 1.30, False),     # instrument hand-over
-    ("IMG_8039", 10.20, 1.82, False),
+    ("IMG_8039", 9.95, 1.82, False),
     # ---- OUTRO
     ("PHOTO", 0.0, None, False),         # fills to TOTAL
 ]

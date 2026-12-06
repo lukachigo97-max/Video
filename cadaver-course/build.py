@@ -65,10 +65,55 @@ GRADE = (
 )
 
 
+# ---------------------------------------------------------------- shot-to-shot colour match
+# Each shot is measured on the exact frames it uses (upper 70 % of the frame, so subtitles and
+# burned captions don't count). White balance comes from near-neutral pixels (walls, gowns,
+# gloves); exposure is pulled toward the median of all shots. Both are partial, so scenes keep
+# some of their own character while the cuts stop jumping. Brightness is changed on luma only
+# (eq), so saturation stays put.
+MATCH = {}           # (clip, ss) -> ffmpeg filter string, filled by plan_match()
+
+
+def shot_stats(clip, ss, d):
+    import numpy as np
+    w, h = 108, 192
+    raw = subprocess.run(
+        ["ffmpeg", "-v", "error", "-ss", f"{ss:.3f}", "-t", f"{d:.3f}",
+         "-i", os.path.join(PROXY, clip + ".mp4"), "-vf", f"fps=6,scale={w}:{h}",
+         "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+    x = np.frombuffer(raw, np.uint8).reshape(-1, h, w, 3)[:, : h * 7 // 10].reshape(-1, 3) / 255.0
+    lum = x @ [0.2126, 0.7152, 0.0722]
+    sat = (x.max(1) - x.min(1)) / (x.max(1) + 1e-3)
+    neu = x[(sat < 0.15) & (lum > 0.22) & (lum < 0.96)]
+    g = np.ones(3)
+    if len(neu) > 200:
+        n = neu.mean(0)
+        g = np.clip((n.mean() / n) ** 0.8, 0.9, 1.12)
+    ly = np.clip(x * g, 0, 1) @ [0.2126, 0.7152, 0.0722]
+    return g, float(np.median(ly)), float(np.percentile(ly, 99.5))
+
+
+def plan_match():
+    import numpy as np
+    stats = {(c, ss): shot_stats(c, ss, d) for c, ss, d, _ in SHOTS if c != "PHOTO"}
+    target = float(np.median([m for _, m, _ in stats.values()]))
+    hi_t = float(np.median([hi for _, _, hi in stats.values()]))
+    print(f"colour match: target median luma {target * 255:.0f}, highlights {hi_t * 255:.0f}")
+    for (c, ss), (g, med, hi) in stats.items():
+        k = float(np.clip((hi_t / hi) ** 0.5, 0.94, 1.08))          # half-way on highlights
+        med_k = min(0.95, med * k)
+        tgt = med_k * (target / med_k) ** 0.6                       # 60 % of the way
+        geq = float(np.clip(np.log(med_k) / np.log(tgt), 0.8, 1.25))
+        rgb = ":".join(f"{ch}='clip(val*{gc * k:.4f},0,255)'" for ch, gc in zip("rgb", g))
+        MATCH[(c, ss)] = f"format=rgb24,lutrgb={rgb},format=yuv420p,eq=gamma={geq:.4f}"
+        print(f"  {c}@{ss:5.2f}: wb {np.round(g, 3)} k {k:.3f} eq-gamma {geq:.3f}"
+              f"  (median {med * 255:.0f} -> ~{tgt * 255:.0f})")
+
+
 def shot_filter(clip, ss, d, punch):
-    """Filter graph for one shot: blur tissue -> grade -> optional punch-in second half."""
-    chain = []
-    cur = "0:v"
+    """Filter graph for one shot: colour match -> blur tissue -> grade -> optional punch-in."""
+    chain = [f"[0:v]{MATCH[(clip, ss)]}[cm]"]
+    cur = "cm"
     boxes = [b for b in BLUR.get(clip, []) if b[0] < ss + d and b[1] > ss]
     for k, (t0, t1, bw, bh, keys) in enumerate(boxes):
         lk = [(t - ss, cx) for t, cx, _ in keys]
@@ -101,10 +146,14 @@ def shot_filter(clip, ss, d, punch):
 
 
 def render_shots():
+    plan_match()
     parts = []
+    t_acc = 0.0
     for i, (clip, ss, d, punch) in enumerate(SHOTS):
         out = os.path.join(WORK, f"shot{i:02d}.mp4")
-        n = round(d * FPS)
+        # frame count from the cumulative timeline, so rounding never drifts the cuts
+        n = round((t_acc + d) * FPS) - round(t_acc * FPS)
+        t_acc += d
         if os.environ.get("REUSE_SHOTS") and os.path.exists(out):
             parts.append(out)
             continue
@@ -116,6 +165,11 @@ def render_shots():
                  "-frames:v", str(n), "-c:v", "libx264", "-crf", "15", "-preset", "fast", out],
                 check=True)
         else:
+            src_len = float(subprocess.run(
+                ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                 os.path.join(PROXY, clip + ".mp4")], capture_output=True, text=True).stdout)
+            if ss + d > src_len - 0.02:
+                sys.exit(f"shot {i}: {clip} {ss}+{d} s runs past the clip end ({src_len:.2f} s)")
             subprocess.run(
                 ["ffmpeg", "-v", "error", "-y", "-ss", f"{ss:.3f}", "-t", f"{d + 0.2:.3f}",
                  "-i", os.path.join(PROXY, clip + ".mp4"), "-an",
