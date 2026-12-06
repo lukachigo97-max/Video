@@ -1,0 +1,324 @@
+#!/usr/bin/env python3
+"""Cadaver Course @ Total Charm School: fast-cut Instagram reel (1080x1920, 45 s, silent).
+
+Usage: python3 build.py <proxy_dir> <photo.jpeg> <work_dir> <output.mp4>
+(set REUSE_SHOTS=1 to keep already-rendered shots in <work_dir> and only redo text/compose)
+<proxy_dir> holds IMG_xxxx.mp4 clips already scaled to 1080x1920 @ 30 fps.
+
+Look: documentary grade (contrast, deep blacks, muted colour, grain, vignette), hard cuts,
+mid-shot punch-ins, white flash frames between chapters, uppercase Anton titles on black tape
+with Georgian lines on the school's blue. Any visible cadaver tissue is blurred (see BLUR).
+"""
+import os
+import subprocess
+import sys
+
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
+
+PROXY, PHOTO, WORK, OUT = sys.argv[1:5]
+HERE = os.path.dirname(os.path.abspath(__file__))
+os.makedirs(WORK, exist_ok=True)
+W, H, FPS = 1080, 1920, 30
+
+BLUE = (90, 132, 192)      # "Total Charm" blue from the school logo
+INK = (12, 12, 14)
+WHITE = (255, 255, 255)
+
+FONTS = os.path.join(HERE, "fonts")
+F_EN = os.path.join(FONTS, "Anton-Regular.ttf")
+F_KA = os.path.join(FONTS, "NotoSansGeorgian-Black.ttf")
+F_KA_MED = os.path.join(FONTS, "NotoSansGeorgian-Medium.ttf")
+F_MONO = "/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Bold.ttf"
+LOGO_SCHOOL = os.path.join(HERE, "assets", "tcs_logo_white.png")
+LOGO_CLINIC = os.path.join(HERE, "assets", "tc_clinic_logo_white.png")
+
+
+def font(path, size):
+    return ImageFont.truetype(path, size)
+
+
+# ---------------------------------------------------------------- shots
+# (clip, source start, duration, punch-in at mid-shot)
+SHOTS = []  # filled in below
+
+# Tissue blur, per clip, in proxy-frame coordinates and SOURCE time:
+# clip -> list of (t_start, t_end, w, h, [(t, cx, cy), ...]) - box centre keyframes
+BLUR = {}
+
+
+def lerp_expr(keys):
+    """Piecewise-linear ffmpeg expression in t (shot-local) for (t, v) keyframes."""
+    if len(keys) == 1:
+        return f"{keys[0][1]:.1f}"
+    e = f"{keys[-1][1]:.1f}"
+    for (t0, v0), (t1, v1) in reversed(list(zip(keys, keys[1:]))):
+        seg = f"({v0:.1f}+({v1 - v0:.1f})*(t-{t0:.3f})/{t1 - t0:.3f})"
+        e = f"if(lt(t,{t1:.3f}),{seg},{e})"
+    return f"if(lt(t,{keys[0][0]:.3f}),{keys[0][1]:.1f},{e})"
+
+
+GRADE = (
+    "eq=contrast=1.13:brightness=-0.015:saturation=0.80:gamma=0.97,"
+    "colorbalance=rs=-0.02:bs=0.03:rh=0.03:bh=-0.02,"
+    "vignette=angle=PI/4.6,"
+    "noise=alls=7:allf=t+u"
+)
+
+
+def shot_filter(clip, ss, d, punch):
+    """Filter graph for one shot: blur tissue -> grade -> optional punch-in second half."""
+    chain = []
+    cur = "0:v"
+    boxes = [b for b in BLUR.get(clip, []) if b[0] < ss + d and b[1] > ss]
+    for k, (t0, t1, bw, bh, keys) in enumerate(boxes):
+        lk = [(t - ss, cx) for t, cx, _ in keys]
+        lky = [(t - ss, cy) for t, _, cy in keys]
+        x = f"({lerp_expr(lk)})-{bw / 2:.0f}"
+        y = f"({lerp_expr(lky)})-{bh / 2:.0f}"
+        en = f"between(t,{t0 - ss:.3f},{t1 - ss:.3f})"
+        chain.append(f"[{cur}]split[s{k}a][s{k}b]")
+        chain.append(f"[s{k}b]gblur=sigma=70,gblur=sigma=40,hue=s=0.15,format=yuva420p[s{k}bl]")
+        chain.append(
+            f"color=black:s={W}x{H}:r={FPS}:d={d:.3f},format=gray,"
+            f"drawbox=x='{x}':y='{y}':w={bw}:h={bh}:color=white:t=fill:enable='{en}',"
+            f"gblur=sigma=30[s{k}m]")
+        chain.append(f"[s{k}bl][s{k}m]alphamerge[s{k}am]")
+        chain.append(f"[s{k}a][s{k}am]overlay=shortest=1[s{k}o]")
+        cur = f"s{k}o"
+    if punch:
+        # hard zoom jump half way through the shot
+        m = d / 2
+        z = 1.16
+        cw, ch = int(W / z) // 2 * 2, int(H / z) // 2 * 2
+        chain.append(f"[{cur}]split[p1][p2]")
+        chain.append(f"[p1]trim=0:{m:.3f},setpts=PTS-STARTPTS[pa]")
+        chain.append(f"[p2]trim={m:.3f},setpts=PTS-STARTPTS,crop={cw}:{ch},"
+                     f"scale={W}:{H}:flags=lanczos[pb]")
+        chain.append("[pa][pb]concat=n=2:v=1[pc]")
+        cur = "pc"
+    chain.append(f"[{cur}]{GRADE},format=yuv420p[out]")
+    return ";".join(chain)
+
+
+def render_shots():
+    parts = []
+    for i, (clip, ss, d, punch) in enumerate(SHOTS):
+        out = os.path.join(WORK, f"shot{i:02d}.mp4")
+        n = round(d * FPS)
+        if os.environ.get("REUSE_SHOTS") and os.path.exists(out):
+            parts.append(out)
+            continue
+        if clip == "PHOTO":
+            src = end_photo()
+            subprocess.run(
+                ["ffmpeg", "-v", "error", "-y", "-loop", "1", "-t", f"{d:.3f}", "-i", src,
+                 "-vf", "noise=alls=5:allf=t+u,format=yuv420p", "-r", str(FPS),
+                 "-frames:v", str(n), "-c:v", "libx264", "-crf", "15", "-preset", "fast", out],
+                check=True)
+        else:
+            subprocess.run(
+                ["ffmpeg", "-v", "error", "-y", "-ss", f"{ss:.3f}", "-t", f"{d + 0.2:.3f}",
+                 "-i", os.path.join(PROXY, clip + ".mp4"), "-an",
+                 "-filter_complex", shot_filter(clip, ss, d, punch), "-map", "[out]",
+                 "-r", str(FPS), "-frames:v", str(n),
+                 "-c:v", "libx264", "-crf", "15", "-preset", "fast", out],
+                check=True)
+        parts.append(out)
+    lst = os.path.join(WORK, "list.txt")
+    with open(lst, "w") as f:
+        for p in parts:
+            f.write(f"file '{p}'\n")
+    base = os.path.join(WORK, "base.mp4")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0",
+                    "-i", lst, "-c", "copy", base], check=True)
+    return base
+
+
+# ---------------------------------------------------------------- end frame (group photo)
+def end_photo():
+    """Black frame with the group photo cropped to the people; text/logos sit around it
+    inside Instagram's safe area (see end_text)."""
+    p = os.path.join(WORK, "endphoto.png")
+    from PIL import ImageEnhance
+    im = Image.new("RGB", (W, H), INK)
+    ph = ImageOps.exif_transpose(Image.open(PHOTO)).convert("RGB")
+    ph = ph.crop((0, round(ph.height * 0.40), ph.width, round(ph.height * 0.91)))
+    pw = 1000
+    ph = ph.resize((pw, round(ph.height * pw / ph.width)), Image.LANCZOS)
+    ph = ImageEnhance.Color(ImageEnhance.Contrast(ph).enhance(1.08)).enhance(0.85)
+    im.paste(ph, ((W - pw) // 2, PHOTO_TOP))
+    d = ImageDraw.Draw(im)
+    y = PHOTO_TOP + ph.height
+    d.rectangle(((W - pw) // 2, y, (W + pw) // 2, y + 10), fill=BLUE)
+    im.save(p)
+    return p
+
+
+PHOTO_TOP = 560
+
+
+# ---------------------------------------------------------------- text art
+def tape(lines, y, name, x=60):
+    """Stacked text strips, one PNG per line (so they can be staggered).
+    kinds: en (big Anton on black), en_s (smaller Anton on black), ka (Georgian on blue)."""
+    out = []
+    tmp = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
+    for i, (kind, text) in enumerate(lines):
+        if kind in ("en", "en_s"):
+            f = font(F_EN, 118 if kind == "en" else 84)
+            bg, fg, px, py = INK + (235,), WHITE, 26, 16
+        else:
+            f = font(F_KA, 50)
+            bg, fg, px, py = BLUE + (255,), WHITE, 22, 16
+        size = f.size
+        while tmp.textlength(text, font=f) > W - 2 * x - 2 * px - 60:
+            size -= 4
+            f = font(f.path, size)
+        bb = tmp.textbbox((0, 0), text, font=f)
+        tw, th = bb[2] - bb[0], bb[3] - bb[1]
+        im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.rectangle((x, y, x + tw + 2 * px, y + th + 2 * py), fill=bg)
+        d.text((x + px - bb[0], y + py - bb[1]), text, font=f, fill=fg)
+        p = os.path.join(WORK, f"{name}_{i}.png")
+        im.save(p)
+        out.append(p)
+        y += th + 2 * py + 8
+    return out
+
+
+def chapter(num, en, ka, name):
+    """Chapter slate: huge outlined number + label, centred."""
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    fn = font(F_EN, 420)
+    d.text((W / 2, 860), num, font=fn, fill=(0, 0, 0, 0), anchor="mm",
+           stroke_width=6, stroke_fill=WHITE)
+    fe = font(F_EN, 150)
+    tw = d.textlength(en, font=fe)
+    d.rectangle((W / 2 - tw / 2 - 30, 1050, W / 2 + tw / 2 + 30, 1240), fill=INK + (235,))
+    d.text((W / 2, 1145), en, font=fe, fill=WHITE, anchor="mm")
+    fk = font(F_KA, 58)
+    tk = d.textlength(ka, font=fk)
+    d.rectangle((W / 2 - tk / 2 - 26, 1252, W / 2 + tk / 2 + 26, 1352), fill=BLUE)
+    d.text((W / 2, 1302), ka, font=fk, fill=WHITE, anchor="mm")
+    p = os.path.join(WORK, name + ".png")
+    im.save(p)
+    return p
+
+
+def label(text, y, name):
+    """Small mono tag with a blue square, top-left (lower-third style kicker)."""
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    f = font(F_MONO, 30)
+    d.rectangle((60, y, 84, y + 24), fill=BLUE)
+    d.text((100, y + 12), text, font=f, fill=WHITE, anchor="lm",
+           stroke_width=2, stroke_fill=(0, 0, 0, 160))
+    p = os.path.join(WORK, name + ".png")
+    im.save(p)
+    return p
+
+
+def title_hook():
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    fe = font(F_EN, 230)
+    for i, w in enumerate(["CADAVER", "COURSE"]):
+        y = 820 + i * 250
+        tw = d.textlength(w, font=fe)
+        d.rectangle((W / 2 - tw / 2 - 28, y - 120, W / 2 + tw / 2 + 28, y + 128), fill=INK + (230,))
+        d.text((W / 2, y + 4), w, font=fe, fill=WHITE, anchor="mm")
+    fk = font(F_KA, 64)
+    ka = "კადავერ კურსი"
+    tk = d.textlength(ka, font=fk)
+    d.rectangle((W / 2 - tk / 2 - 30, 1210, W / 2 + tk / 2 + 30, 1320), fill=BLUE)
+    d.text((W / 2, 1265), ka, font=fk, fill=WHITE, anchor="mm")
+    p = os.path.join(WORK, "hook.png")
+    im.save(p)
+    return p
+
+
+def school_tag():
+    """'Organised by' + school logo, centred."""
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    lg = Image.open(LOGO_SCHOOL)
+    lg = lg.resize((340, round(lg.height * 340 / lg.width)), Image.LANCZOS)
+    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).ellipse((W / 2 - 260, 700, W / 2 + 260, 1300), fill=(0, 0, 0, 170))
+    im = Image.alpha_composite(im, sh.filter(ImageFilter.GaussianBlur(50)))
+    im.alpha_composite(lg, (W // 2 - 170, 1000 - lg.height // 2))
+    d = ImageDraw.Draw(im)
+    d.text((W / 2, 790), "ORGANISED BY", font=font(F_MONO, 30), fill=WHITE, anchor="mm")
+    fk = font(F_KA, 40)
+    ka = "ორგანიზატორი"
+    tk = d.textlength(ka, font=fk)
+    d.rectangle((W / 2 - tk / 2 - 20, 1200, W / 2 + tk / 2 + 20, 1272), fill=BLUE)
+    d.text((W / 2, 1236), ka, font=fk, fill=WHITE, anchor="mm")
+    p = os.path.join(WORK, "school.png")
+    im.save(p)
+    return p
+
+
+def end_text():
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.text((W / 2, 340), "THANK YOU", font=font(F_EN, 140), fill=WHITE, anchor="mm")
+    fk = font(F_KA, 48)
+    ka = "მადლობა ყველა მონაწილეს"
+    tk = d.textlength(ka, font=fk)
+    d.rectangle((W / 2 - tk / 2 - 24, 432, W / 2 + tk / 2 + 24, 516), fill=BLUE)
+    d.text((W / 2, 474), ka, font=fk, fill=WHITE, anchor="mm")
+    y0 = 1420  # logo row centre, under the photo
+    items = [(LOGO_SCHOOL, "ORGANISED BY", "ორგანიზატორი"),
+             (LOGO_CLINIC, "HOSTED AT", "მასპინძელი")]
+    for i, (path, en, ka) in enumerate(items):
+        lg = Image.open(path)
+        lg = lg.resize((round(lg.width * 150 / lg.height), 150), Image.LANCZOS)
+        cx = W / 2 + (-230 if i == 0 else 230)
+        d.text((cx, y0 - 118), en, font=font(F_MONO, 24), fill=(215, 215, 220), anchor="mm")
+        d.text((cx, y0 - 88), ka, font=font(F_KA_MED, 22), fill=(215, 215, 220), anchor="mm")
+        im.alpha_composite(lg, (int(cx - lg.width / 2), y0 - 60))
+    d.line([(W / 2, y0 - 120), (W / 2, y0 + 90)], fill=(110, 110, 118), width=2)
+    p = os.path.join(WORK, "endtext.png")
+    im.save(p)
+    return p
+
+
+# ---------------------------------------------------------------- timeline
+OVERLAYS = []   # (png, start, end, slide)
+FLASHES = []    # times of white flash frames
+
+
+def compose(base):
+    args = ["ffmpeg", "-v", "error", "-y", "-i", base]
+    for png, s, e, _ in OVERLAYS:
+        args += ["-loop", "1", "-t", f"{e:.2f}", "-i", png]
+    fc, last = [], "0:v"
+    for k, (png, s, e, slide) in enumerate(OVERLAYS, start=1):
+        # fast slide in from the left (6 frames, ease-out), hard cut out
+        x = (f"'if(lt(t,{s + 0.2:.3f}),-{W}*pow(1-(t-{s:.3f})/0.2,3),0)'" if slide else "0")
+        fc.append(f"[{last}][{k}:v]overlay=x={x}:y=0:enable='between(t,{s:.3f},{e:.3f})'[v{k}]")
+        last = f"v{k}"
+    fl = []
+    for t in FLASHES:
+        for j, a in enumerate((1.0, 0.65, 0.3)):
+            t0 = t + j / FPS
+            fl.append(f"drawbox=x=0:y=0:w={W}:h={H}:color=white@{a}:t=fill:"
+                      f"enable='between(t,{t0:.4f},{t0 + 1 / FPS - 0.001:.4f})'")
+    fc.append(f"[{last}]{','.join(fl) + ',' if fl else ''}format=yuv420p[out]")
+    args += ["-filter_complex", ";".join(fc), "-map", "[out]", "-t", "45", "-r", str(FPS),
+             "-c:v", "libx264", "-crf", "19", "-maxrate", "12M", "-bufsize", "24M",
+             "-preset", "slow", "-profile:v", "high",
+             "-movflags", "+faststart", "-an", OUT]
+    subprocess.run(args, check=True)
+
+
+if __name__ == "__main__":
+    import timeline  # noqa: E402  (shot list + overlays live in timeline.py)
+    timeline.setup(sys.modules[__name__])
+    total = sum(s[2] for s in SHOTS)
+    print("total", round(total, 3))
+    base = render_shots()
+    compose(base)
+    print("wrote", OUT)
