@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tighten the voiceover's pauses and map corrected (properly spelled) words to times.
+"""Edit the voiceover (drop false starts, cut stumbles, set pauses) and map corrected words to times.
 
 Usage: python3 prep_vo.py <voice.m4a> <whisper_chunks.json> <out_dir>
 Writes <out_dir>/vo.wav (48 kHz mono, processed) and <out_dir>/timeline.json.
@@ -17,25 +17,34 @@ SR = 48000
 LEAD = 0.20        # voice starts this long after the video starts
 PRE, POST = 0.12, 0.12
 
-# Corrected words per pause-separated chunk. "say" is a phonetic spelling used only to
-# spread timing across Latin brand names; it is never displayed.
-# Gap = silence kept AFTER the chunk (seconds).
-CHUNK_WORDS = [
-    ("გსურთ ბზინვარე, დატენიანებული და გაჯანსაღებული კანი ახალი წლისთვის? მაშინ უყურეთ ამ ვიდეოს ბოლომდე!", 0.22),
-    ("BioReFeel — ახალი, უნიკალური პროდუქტი CMed Aesthetics-ისგან.", 0.22),
-    ("ასი მილიგრამი ჰიალურონის მჟავა, სამი სხვადასხვა მოლეკულური წონით, ატენიანებს კანს, როგორც ზედაპირულ, ისე ღრმა შრეებში.", 0.24),
-    ("ამინომჟავები კი აუმჯობესებენ კანს სტრუქტურულად და ამკვრივებენ.", 0.26),
-    ("ქარვის მჟავა", 0.26),
-    ("უჯრედულ დონეზე აღადგენს ქსოვილებს და მათ ახალ სიცოცხლეს ანიჭებს.", 0.24),
-    ("შედეგი?", 0.42),
-    ("ღრმა დატენიანება, მკვრივი კანი და, რაც მთავარია, ბზინვარე, გაახალგაზრდავებული იერი", 0.20),
-    ("ზედმეტი მოცულობის გარეშე.", 0.30),
-    ("თუ გსურთ ამ პროდუქტით", 0.14),
-    ("პროცედურის ჩატარება,", 0.22),
-    ("მომწერეთ პირად შეტყობინებაში.", 0.22),
-    ("ჩავატაროთ ონლაინ ან პირისპირ კონსულტაცია და ერთად დავგეგმოთ თქვენი პროცედურა.", 0.0),
+# Edit list for the recording. Each piece takes audio from one Whisper chunk:
+#   (chunk index, cut_start or None, cut_end or None, corrected text, gap_after, uniform)
+# A None cut keeps the chunk edge plus a small pad; a number is an exact cut (no pad),
+# used to remove a stumble or split a chunk to add a pause. Chunks not listed are dropped
+# (false starts). "uniform" spreads word timing evenly instead of following Whisper,
+# for pieces where Whisper's word times are unreliable around a cut.
+# "say" spellings below are phonetic, used only to spread timing; never displayed.
+PIECES = [
+    (0, None, None, "ყველაზე ძვირადღირებული ეფექტი, რომელსაც მაკიაჟით ვერ შექმნით…", 0.30, False),
+    (1, None, None, "ჯანსაღი კანის ბუნებრივი ბზინვარებაა.", 0.38, False),
+    (2, None, 14.49, "გაიცანით BioReFeel — CMed Aesthetics-ის ახალი პროდუქტი მათთვის, ვისაც სურს გააუმჯობესოს კანის", 0.0, False),
+    (2, 14.89, None, "ხარისხი და არა შეცვალოს სახის ფორმა.", 0.26, True),
+    (3, None, None, "რა ხდის მის ფორმულას განსაკუთრებულს?", 0.32, False),
+    # chunk 4 = false start ("ოთხმოცი მილიგ…"), dropped
+    (5, None, None, "80 მილიგრამი ჰიალურონის მჟავა,", 0.12, False),
+    (6, None, None, "სამი განსხვავებული მოლეკულური წონით —", 0.12, False),
+    (7, None, None, "ინტენსიური დატენიანებისთვის, როგორც ზედა, ასევე ღრმა შრეებისთვის.", 0.26, False),
+    (8, None, None, "ამინომჟავები — კანის სტრუქტურისა და სიმკვრივის გასაუმჯობესებლად.", 0.26, False),
+    (9, None, None, "ქარვის მჟავა —", 0.10, False),
+    (10, None, None, "კანის ბუნებრივი აღდგენითი პროცესების ხელშესაწყობად.", 0.30, False),
+    (11, None, 42.76, "სასურველი შედეგი?", 0.50, False),
+    (11, 42.76, None, "მკვრივი, დატენიანებული, ბზინვარე და სიცოცხლით სავსე კანი", 0.12, False),
+    (12, None, None, "ზედმეტი მოცულობის გარეშე.", 0.45, False),
+    (13, None, None, "პროცედურის დასაგეგმად მომწერეთ პირად შეტყობინებაში", 0.14, False),
+    (14, None, None, "და ერთად შევარჩიოთ თქვენს კანზე მორგებული პროცედურა.", 0.0, False),
 ]
-SAY = {"BioReFeel": "ბიორეფილ", "—": "", "CMed": "სიმედ", "Aesthetics-ისგან.": "ესთეტიქსისგან"}
+SAY = {"BioReFeel": "ბიორეფილ", "—": "", "…": "", "CMed": "სიმედ", "Aesthetics-ის": "ესთეტიქსის",
+       "80": "ოთხმოცი"}
 
 PUNCT = ".,?!—:;"
 
@@ -46,7 +55,6 @@ def clean(w):
 
 def main():
     chunks = json.load(open(CHUNKS))
-    assert len(chunks) == len(CHUNK_WORDS)
     pcm = subprocess.run(["ffmpeg", "-v", "error", "-i", SRC, "-ac", "1", "-ar", str(SR),
                           "-f", "f32le", "-"], capture_output=True, check=True).stdout
     audio = np.frombuffer(pcm, dtype=np.float32)
@@ -54,8 +62,10 @@ def main():
     pieces, words, phrases = [], [], []
     t_new = LEAD
     pieces.append(np.zeros(int(LEAD * SR), np.float32))
-    for ci, (ch, (text, gap)) in enumerate(zip(chunks, CHUNK_WORDS)):
-        a0, b0 = ch["a"] - PRE, ch["b"] + POST
+    for pi, (ci, ca, cb, text, gap, uniform) in enumerate(PIECES):
+        ch = chunks[ci]
+        a0 = ch["a"] - PRE if ca is None else ca
+        b0 = ch["b"] + POST if cb is None else cb
         seg = audio[int(a0 * SR):int(b0 * SR)].copy()
         f = int(0.015 * SR)
         seg[:f] *= np.linspace(0, 1, f)
@@ -64,15 +74,23 @@ def main():
         shift = t_new - a0
 
         # piecewise-linear char -> time map from whisper's (misspelled) words
-        ww = [w for w in ch["words"] if clean(w["w"])]
-        xs, ts, pos = [0.0], [max(ww[0]["s"], a0)], 0
-        for w in ww:
-            n = len(clean(w["w"]))
-            pos += n
-            xs.append(pos)
-            ts.append(min(w["e"], b0))
-        xs = np.array(xs) / pos
-        ts = np.array(ts)
+        ww = [dict(w) for w in ch["words"] if clean(w["w"]) and a0 <= (w["s"] + w["e"]) / 2 < b0]
+        if uniform or not ww:
+            s0 = a0 + (0.0 if ca is not None else PRE)
+            e0 = b0 - (0.0 if cb is not None else POST)
+            xs, ts = np.array([0.0, 1.0]), np.array([s0, e0])
+        else:
+            if ca is not None:
+                ww[0]["s"] = max(ww[0]["s"], a0)
+            if cb is not None:
+                ww[-1]["e"] = b0
+            xs, ts, pos = [0.0], [max(ww[0]["s"], a0)], 0
+            for w in ww:
+                pos += len(clean(w["w"]))
+                xs.append(pos)
+                ts.append(min(max(w["e"], a0), b0))
+            xs = np.array(xs) / pos
+            ts = np.maximum.accumulate(np.array(ts))
 
         disp = text.split()
         lens = [len(clean(SAY.get(w, w))) for w in disp]
@@ -85,9 +103,9 @@ def main():
             s = float(np.interp(acc / tot, xs, ts))
             e = float(np.interp((acc + n) / tot, xs, ts))
             acc += n
-            cw.append({"w": w, "s": round(s + shift, 3), "e": round(e + shift, 3), "chunk": ci})
+            cw.append({"w": w, "s": round(s + shift, 3), "e": round(e + shift, 3), "chunk": pi})
         words += cw
-        phrases.append({"chunk": ci, "s": cw[0]["s"], "e": cw[-1]["e"], "text": text})
+        phrases.append({"chunk": pi, "s": cw[0]["s"], "e": cw[-1]["e"], "text": text})
         t_new += len(seg) / SR
         if gap:
             pieces.append(np.zeros(int(gap * SR), np.float32))
