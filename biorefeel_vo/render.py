@@ -145,6 +145,55 @@ def blend(frame, patch, cx, cy, opacity=1.0, scale=1.0):
     frame[fy0:fy1, fx0:fx1] = (reg + (sub[..., :3].astype(np.float32) - reg) * a).astype(np.uint8)
 
 
+def blend_glass(frame, patch, cx, cy, opacity=1.0, scale=1.0, blur=18):
+    """Frosted glass: blur what is behind the patch's shape, then draw the patch on top."""
+    if opacity <= 0.003:
+        return
+    arr = patch.a
+    if abs(scale - 1) > 0.004:
+        arr = cv2.resize(arr, (max(1, int(patch.w * scale)), max(1, int(patch.h * scale))),
+                         interpolation=cv2.INTER_LINEAR)
+    h, w = arr.shape[:2]
+    x0, y0 = int(round(cx - w / 2)), int(round(cy - h / 2))
+    fx0, fy0, fx1, fy1 = max(0, x0), max(0, y0), min(W, x0 + w), min(H, y0 + h)
+    if fx1 > fx0 and fy1 > fy0:
+        sub = arr[fy0 - y0:fy1 - y0, fx0 - x0:fx1 - x0]
+        m = np.clip(sub[..., 3:4].astype(np.float32) / 60.0, 0, 1) * opacity
+        reg = frame[fy0:fy1, fx0:fx1]
+        bl = cv2.GaussianBlur(reg, (0, 0), blur)
+        frame[fy0:fy1, fx0:fx1] = (reg + (bl.astype(np.float32) - reg) * m).astype(np.uint8)
+    blend(frame, Patch(arr), cx, cy, opacity)
+
+
+# diagonal coordinate for the light sweep
+_ang = math.radians(24)
+U = (np.mgrid[0:H, 0:W][1] * math.cos(_ang) + np.mgrid[0:H, 0:W][0] * math.sin(_ang)).astype(np.float32)
+U_MAX = float(U.max())
+
+
+def light_sweep(frame, t, t0, dur=1.1, strength=0.30, width=170):
+    """A soft band of light gliding across the frame (premium 'shine')."""
+    a = (t - t0) / dur
+    if not (0 <= a <= 1):
+        return
+    pos = -width * 2 + (U_MAX + width * 4) * ease_out_cubic(a) * 0.98
+    band = np.exp(-((U - pos) / width) ** 2) * (strength * math.sin(math.pi * a) ** 0.6)
+    f = frame.astype(np.float32)
+    frame[:] = (f + (255 - f) * band[..., None]).astype(np.uint8)
+
+
+def bloom(frame, amount):
+    """Soft highlight bloom (screen-blended blurred copy)."""
+    if amount <= 0.01:
+        return
+    small = cv2.resize(frame, (W // 4, H // 4), interpolation=cv2.INTER_AREA)
+    hi = np.clip(small.astype(np.float32) - 150, 0, 255) * (255 / 105)
+    hi = cv2.GaussianBlur(hi, (0, 0), 9)
+    hi = cv2.resize(hi, (W, H), interpolation=cv2.INTER_LINEAR) * amount
+    f = frame.astype(np.float32)
+    frame[:] = (255 - (255 - f) * (255 - hi) / 255).clip(0, 255).astype(np.uint8)
+
+
 # ===================================================================== timeline data
 TL = json.load(open(os.path.join(HERE, "timeline.json")))
 WORDS = TL["words"]
@@ -250,7 +299,7 @@ def warp(img, scale, cx, cy, dx=0.0, dy=0.0):
     return cv2.warpAffine(img, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
 
 
-def shake_offset(t, t0, amp=16, dur=0.28):
+def shake_offset(t, t0, amp=8, dur=0.24):
     if not (t0 <= t < t0 + dur):
         return 0.0, 0.0
     k = 1 - (t - t0) / dur
@@ -284,7 +333,7 @@ def base_frame(t, clips):
     if frozen:
         z += 0.05 * ease_out_cubic((t - fr[0]) / (fr[1] - fr[0]))
     dx, dy = (0, 0)
-    for it in (27.96, 34.11):
+    for it in (27.96,):
         sx, sy = shake_offset(t, it)
         dx, dy = dx + sx, dy + sy
 
@@ -318,7 +367,7 @@ for i, w in enumerate(WORDS):
         EXCLUDE.add(i)
     if c == 3 and w["w"] == "ამინომჟავები":
         EXCLUDE.add(i)
-EMOJI_AFTER = {"დატენიანებული": "💧", "მომწერეთ": "📩"}
+EMOJI_AFTER = {}
 SPARKLE_WORD = "ბზინვარე,"
 
 
@@ -359,7 +408,7 @@ def render_page(pg, active):
     size = 84
     texts = [WORDS[i]["w"] for i in pg["idx"]]
     while True:
-        widths = [mixed_width(tmp, t, size, 900, 900) for t in texts]
+        widths = [mixed_width(tmp, t, size, 800, 800) for t in texts]
         ems = [EMOJI_AFTER.get(t.strip(",.?!")) for t in texts]
         total = sum(widths) + 26 * (len(texts) - 1) + sum(size + 10 for e in ems if e)
         if total <= 820 or size <= 60:
@@ -371,17 +420,18 @@ def render_page(pg, active):
     x, base = padx + 10, top + 10
     for k, (t, wd, em) in enumerate(zip(texts, widths, ems)):
         if pg["idx"][k] == active:
-            d.rounded_rectangle((x - 14, base - top + 4, x + wd + 14, base + bot - 2), 20, fill=TEAL + (255,))
-            draw_mixed(d, x, base, t, size, 900, 900, WHITE, stroke=0)
+            d.rounded_rectangle((x - 14, base - top + 6, x + wd + 14, base + bot - 4), 14, fill=(0, 132, 146, 236))
+            draw_mixed(d, x, base, t, size, 800, 800, WHITE, stroke=0)
         else:
-            draw_mixed(d, x, base, t, size, 900, 900, WHITE, stroke=6, stroke_fill=(0, 0, 0, 255))
+            draw_mixed(d, x, base, t, size, 800, 800, WHITE, stroke=2, stroke_fill=(0, 0, 0, 110))
         x += wd
         if em:
             e = emoji_img(em, int(size * 0.9))
             im.alpha_composite(e, (int(x + 10), int(base - size * 0.82)))
             x += size + 10
         x += 26
-    p = Patch(shadowed(im, radius=9, offset=(0, 6), alpha=140))
+    p = Patch(shadowed(shadowed(im, radius=14, offset=(0, 4), alpha=150, pad=10), radius=4, offset=(0, 2),
+                       alpha=120, pad=4))
     _page_cache[key] = p
     return p
 
@@ -434,7 +484,7 @@ def english_patch(text):
     lh = 46
     im = Image.new("RGBA", (int(lw) + 48, lh * len(lines) + 22), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    d.rounded_rectangle((0, 0, im.width - 1, im.height - 1), 22, fill=(0, 0, 0, 120))
+    d.rounded_rectangle((0, 0, im.width - 1, im.height - 1), 22, fill=(8, 20, 24, 110))
     for k, l in enumerate(lines):
         d.text((im.width / 2, 11 + lh * k + lh / 2), l, font=f, fill=(255, 255, 255, 240), anchor="mm")
     p = Patch(im)
@@ -447,7 +497,7 @@ def draw_english(frame, t):
         if s <= t < e:
             p = english_patch(text)
             a = clamp((t - s) / 0.15) * clamp((e - t) / 0.12)
-            blend(frame, p, W / 2 - 10, CAP_Y + 92 + p.h / 2, opacity=a)
+            blend_glass(frame, p, W / 2 - 10, CAP_Y + 92 + p.h / 2, opacity=a)
             return
 
 
@@ -471,6 +521,14 @@ def text_img(text, size, gw=900, ew=900, fill=WHITE, stroke=0, stroke_fill=None,
     else:
         draw_mixed(d, stroke + 4, base, text, size, gw, ew, fill, stroke, stroke_fill)
     return im.crop(im.getbbox()) if im.getbbox() else im
+
+
+def glass_pill(w, h, radius=30, fill=(10, 26, 30, 135), border=TEAL_LIGHT + (150,)):
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((0, 0, w - 1, h - 1), radius, fill=fill)
+    d.rounded_rectangle((1, 1, w - 2, h - 2), radius, outline=border, width=2)
+    return im
 
 
 def pill(w, h, fill, radius=None):
@@ -529,40 +587,25 @@ _track_cache = {}
 
 
 def track_patch(state):
+    """Typography-only tracker: '01 / 03', ingredient name, and a thin 3-segment progress line."""
     if state in _track_cache:
         return _track_cache[state]
     _, n, ge, en = TRACK[state]
     tmp = ImageDraw.Draw(Image.new("RGBA", (8, 8)))
-    w1 = mixed_width(tmp, ge, 34, 800, 800)
-    w2 = tmp.textlength(en, font=font(EN[700], 24))
-    w = int(max(w1, w2)) + 190
-    im = pill(w, 104, (0, 0, 0, 150), radius=30)
+    w1 = mixed_width(tmp, ge, 32, 700, 700)
+    w2 = tmp.textlength(en.upper(), font=font(EN[700], 18))
+    w = int(max(w1, w2, 300)) + 64
+    im = glass_pill(w, 128, radius=28)
     d = ImageDraw.Draw(im)
+    label = f"{n:02d} / 03" if n else "FORMULA"
+    d.text((32, 34), label, font=font(EN[700], 20), fill=TEAL_LIGHT, anchor="lm")
+    draw_mixed(d, 32, 80, ge, 32, 700, 700, WHITE)
+    d.text((33, 106), en.upper(), font=font(EN[700], 18), fill=(205, 228, 232), anchor="ls")
+    seg = (w - 64 - 16) / 3
     for k in range(3):
-        cx = 36 + k * 34
-        if k < n:
-            d.ellipse((cx - 12, 52 - 12, cx + 12, 52 + 12), fill=TEAL_LIGHT + (255,))
-        else:
-            d.ellipse((cx - 11, 52 - 11, cx + 11, 52 + 11), outline=(255, 255, 255, 200), width=3)
-    if n:
-        d.text((150, 30), f"{n:02d}/03", font=font(EN[800], 20), fill=TEAL_LIGHT, anchor="lm")
-        draw_mixed(d, 150, 74, ge, 34, 800, 800, WHITE)
-        d.text((150 + w1 + 14, 72), en, font=font(EN[700], 22), fill=(220, 235, 238), anchor="ls")
-        im2 = Image.new("RGBA", (int(150 + w1 + 14 + tmp.textlength(en, font=font(EN[700], 22)) + 30), 104))
-        im = pill(im2.width, 104, (0, 0, 0, 150), radius=30)
-        d = ImageDraw.Draw(im)
-        for k in range(3):
-            cx = 36 + k * 34
-            if k < n:
-                d.ellipse((cx - 12, 40, cx + 12, 64), fill=TEAL_LIGHT + (255,))
-            else:
-                d.ellipse((cx - 11, 41, cx + 11, 63), outline=(255, 255, 255, 200), width=3)
-        d.text((150, 30), f"{n:02d}/03", font=font(EN[800], 20), fill=TEAL_LIGHT, anchor="lm")
-        draw_mixed(d, 150, 80, ge, 34, 800, 800, WHITE)
-        d.text((150 + w1 + 14, 78), en, font=font(EN[700], 22), fill=(220, 235, 238), anchor="ls")
-    else:
-        draw_mixed(d, 150, 56, ge, 32, 800, 800, WHITE)
-        d.text((150, 86), en, font=font(EN[700], 22), fill=(220, 235, 238), anchor="ls")
+        x0 = 32 + k * (seg + 8)
+        col = TEAL_LIGHT + (255,) if k < n else (255, 255, 255, 70)
+        d.rounded_rectangle((x0 + 100, 31, x0 + 100 + seg * 0.62, 35), 2, fill=col)
     p = Patch(im)
     _track_cache[state] = p
     return p
@@ -578,7 +621,7 @@ def draw_tracker(frame, t):
     since = t - TRACK[st][0]
     sc = 0.85 + 0.15 * ease_out_back(since / 0.2) if since < 0.2 else 1.0
     op = clamp(since / 0.12) * (1 - clamp((t - TRACK_END) / 0.2))
-    blend(frame, p, 48 + p.w / 2, 300, opacity=op, scale=sc)
+    blend_glass(frame, p, 48 + p.w / 2, 300, opacity=op, scale=sc)
 
 
 # ---- name tag
@@ -587,19 +630,18 @@ def draw_nametag(frame, t, s=4.85, e=6.95):
         return
     if "nt" not in _track_cache:
         tmp = ImageDraw.Draw(Image.new("RGBA", (8, 8)))
-        w = int(max(tmp.textlength("Dr. Luka Chigogidze", font=font(EN[800], 36)),
-                    mixed_width(tmp, "ექიმი ლუკა ჩიგოგიძე", 26, 700, 700))) + 120
-        im = pill(w, 104, (0, 0, 0, 150), radius=30)
+        w = int(max(tmp.textlength("Dr. Luka Chigogidze", font=font(EN[700], 34)),
+                    mixed_width(tmp, "ექიმი ლუკა ჩიგოგიძე", 26, 700, 700))) + 84
+        im = glass_pill(w, 104)
         d = ImageDraw.Draw(im)
-        d.ellipse((24, 30, 68, 74), fill=TEAL + (255,))
-        d.line([(36, 52), (44, 61), (58, 43)], fill=WHITE, width=5, joint="curve")
-        d.text((88, 50), "Dr. Luka Chigogidze", font=font(EN[800], 36), fill=WHITE, anchor="ls")
-        draw_mixed(d, 88, 84, "ექიმი ლუკა ჩიგოგიძე", 26, 700, 700, TEAL_LIGHT)
+        d.rounded_rectangle((26, 26, 30, 78), 2, fill=TEAL_LIGHT + (255,))
+        d.text((50, 50), "Dr. Luka Chigogidze", font=font(EN[700], 34), fill=WHITE, anchor="ls")
+        draw_mixed(d, 50, 84, "ექიმი ლუკა ჩიგოგიძე", 26, 700, 700, TEAL_LIGHT)
         _track_cache["nt"] = Patch(im)
     p = _track_cache["nt"]
     a = ease_out_cubic((t - s) / 0.3)
     op = clamp((e - t) / 0.2)
-    blend(frame, p, 48 + p.w / 2 - 300 * (1 - a), 300, opacity=a * op)
+    blend_glass(frame, p, 48 + p.w / 2 - 300 * (1 - a), 300, opacity=a * op)
 
 
 # ---- "შედეგი?" impact
@@ -618,135 +660,108 @@ def draw_result_q(frame, t, s=27.96, e=29.12):
 
 
 # ---- results checklist
-CHECKS = [(29.17, "ღრმა დატენიანება", "Deep hydration", "💧"),
-          (30.12, "მკვრივი კანი", "Firmer skin", None),
-          (31.76, "ბზინვარე, ახალგაზრდული იერი", "Glowing, rejuvenated look", "✨")]
+CHECKS = [(29.17, "ღრმა დატენიანება", "Deep hydration"),
+          (30.12, "მკვრივი კანი", "Firmer skin"),
+          (31.76, "ბზინვარე, ახალგაზრდული იერი", "Glowing, rejuvenated look")]
 CHECK_END = 33.95
+
 
 
 def check_patch(k):
     key = ("chk", k)
     if key in _track_cache:
         return _track_cache[key]
-    _, ge, en, em = CHECKS[k]
+    _, ge, en = CHECKS[k]
     tmp = ImageDraw.Draw(Image.new("RGBA", (8, 8)))
-    size = 42
-    while mixed_width(tmp, ge, size, 800, 800) > 600:
+    size = 40
+    while mixed_width(tmp, ge, size, 700, 700) > 640:
         size -= 2
-    im = pill(840, 128, (255, 255, 255, 242), radius=36)
+    im = glass_pill(840, 124, radius=28)
     d = ImageDraw.Draw(im)
-    d.ellipse((24, 26, 100, 102), fill=TEAL + (255,))
-    d.line([(44, 64), (57, 78), (81, 50)], fill=WHITE, width=8, joint="curve")
-    draw_mixed(d, 124, 70, ge, size, 800, 800, DARK)
-    d.text((124, 106), en, font=font(EN[700], 26), fill=TEAL, anchor="ls")
-    if em:
-        im.alpha_composite(emoji_img(em, 58), (840 - 90, 35))
-    p = Patch(shadowed(im, radius=12, alpha=110))
+    d.rounded_rectangle((30, 34, 34, 90), 2, fill=TEAL_LIGHT + (255,))
+    draw_mixed(d, 60, 66, ge, size, 700, 700, WHITE)
+    d.text((61, 102), en.upper(), font=font(EN[700], 20), fill=TEAL_LIGHT, anchor="ls")
+    p = Patch(im)
     _track_cache[key] = p
     return p
 
 
 def draw_checklist(frame, t):
-    if not (CHECKS[0][0] - 0.05 <= t < CHECK_END + 0.15):
+    if not (CHECKS[0][0] - 0.05 <= t < CHECK_END + 0.2):
         return
     if "rh" not in _track_cache:
-        im = pill(330, 62, TEAL + (255,))
+        im = Image.new("RGBA", (520, 50), (0, 0, 0, 0))
         d = ImageDraw.Draw(im)
-        draw_mixed(d, 26, 42, "შედეგი", 30, 800, 800, WHITE)
-        d.text((150, 41), "· RESULT", font=font(EN[800], 26), fill=WHITE, anchor="ls")
-        _track_cache["rh"] = Patch(im.crop(im.getbbox()))
-    out = clamp((t - CHECK_END) / 0.15)
+        draw_mixed(d, 0, 36, "შედეგი", 30, 700, 700, WHITE)
+        x = mixed_width(d, "შედეგი", 30, 700, 700) + 16
+        d.line([(x, 25), (x + 40, 25)], fill=TEAL_LIGHT + (255,), width=2)
+        d.text((x + 56, 35), "RESULT", font=font(EN[700], 22), fill=TEAL_LIGHT, anchor="ls")
+        _track_cache["rh"] = Patch(shadowed(im.crop(im.getbbox()), radius=8, alpha=150, pad=12))
+    out = clamp((t - CHECK_END) / 0.2)
     hp = _track_cache["rh"]
-    blend(frame, hp, 60 + hp.w / 2, 990, opacity=clamp((t - CHECKS[0][0] + 0.05) / 0.15) * (1 - out))
+    blend(frame, hp, 66 + hp.w / 2, 1000, opacity=clamp((t - CHECKS[0][0] + 0.05) / 0.25) * (1 - out))
     for k, (s, *_r) in enumerate(CHECKS):
-        if t < s - 0.04:
+        if t < s - 0.06:
             continue
         p = check_patch(k)
-        a = (t - s + 0.04) / 0.24
-        x = W / 2 - 10 + 140 * (1 - ease_out_cubic(a))
-        blend(frame, p, x, 1100 + k * 148, opacity=clamp(a * 2) * (1 - out),
-              scale=0.9 + 0.1 * ease_out_back(a))
+        a = ease_out_cubic((t - s + 0.06) / 0.4)
+        blend_glass(frame, p, W / 2 - 10, 1100 + k * 144 + 24 * (1 - a), opacity=a * (1 - out))
 
 
-# ---- "no extra volume" stamp
+# ---- "no extra volume": elegant centred type
 def draw_stamp(frame, t, s=34.11, e=35.70):
-    if not (s <= t < e + 0.15):
+    if not (s <= t < e + 0.2):
         return
     if "st" not in _track_cache:
-        ge = text_img("ზედმეტი მოცულობის გარეშე", 58, gw=900)
-        en = text_img("NO EXTRA VOLUME", 44, ew=900, fill=DARK, tracking=6)
-        w = max(ge.width, en.width) + 90
-        im = Image.new("RGBA", (w, 230), (0, 0, 0, 0))
-        d = ImageDraw.Draw(im)
-        d.rounded_rectangle((0, 0, w - 1, 229), 26, fill=TEAL + (250,))
-        d.rounded_rectangle((26, 132, w - 27, 206), 18, fill=(255, 255, 255, 245))
-        im.alpha_composite(ge, ((w - ge.width) // 2, 34))
-        im.alpha_composite(en, ((w - en.width) // 2, 169 - en.height // 2))
-        im = shadowed(im, radius=16, alpha=150).rotate(4, resample=Image.BICUBIC, expand=True)
-        _track_cache["st"] = Patch(im)
-    p = _track_cache["st"]
-    k = (t - s) / 0.13
-    sc = 1.7 - 0.7 * ease_out_cubic(k) if k < 1 else 1.0 + 0.012 * math.sin((t - s) * 6)
-    out = clamp((t - e) / 0.15)
-    blend(frame, p, W / 2, 1180, opacity=clamp(k * 3) * (1 - out), scale=sc)
+        ge = shadowed(text_img("ზედმეტი მოცულობის გარეშე", 62, gw=800), radius=14, alpha=170)
+        en = text_img("NO EXTRA VOLUME", 30, ew=700, fill=TEAL_LIGHT, tracking=12)
+        w = en.width + 220
+        row = Image.new("RGBA", (w, en.height + 8), (0, 0, 0, 0))
+        d = ImageDraw.Draw(row)
+        cy = row.height // 2
+        d.line([(0, cy), (80, cy)], fill=TEAL_LIGHT + (220,), width=2)
+        d.line([(w - 81, cy), (w - 1, cy)], fill=TEAL_LIGHT + (220,), width=2)
+        row.alpha_composite(en, ((w - en.width) // 2, 4))
+        _track_cache["st"] = (Patch(ge), Patch(shadowed(row, radius=8, alpha=140, pad=12)))
+    ge, en = _track_cache["st"]
+    out = clamp((t - e) / 0.2)
+    a = ease_out_cubic((t - s) / 0.45)
+    b = ease_out_cubic((t - s - 0.15) / 0.45)
+    blend(frame, ge, W / 2, 1150 + 20 * (1 - a), opacity=a * (1 - out), scale=1.04 - 0.04 * a)
+    blend(frame, en, W / 2, 1245 + 14 * (1 - b), opacity=b * (1 - out))
 
 
-# ---- DM button
+# ---- DM call to action
+
 def draw_dm(frame, t, s=38.89, e=40.90):
-    if not (s - 0.05 <= t < e + 0.15):
+    if not (s - 0.05 <= t < e + 0.2):
         return
     if "dm" not in _track_cache:
-        im = pill(700, 150, (255, 255, 255, 248))
+        tmp = ImageDraw.Draw(Image.new("RGBA", (8, 8)))
+        wg = mixed_width(tmp, "მომწერეთ", 52, 800, 800)
+        im = glass_pill(int(wg) + 140, 140, radius=70)
         d = ImageDraw.Draw(im)
-        d.ellipse((22, 20, 132, 130), fill=TEAL + (255,))
-        # paper plane icon
-        d.polygon([(52, 76), (108, 50), (88, 104), (76, 84)], fill=WHITE)
-        d.polygon([(52, 76), (76, 84), (108, 50)], fill=(220, 245, 248))
-        draw_mixed(d, 160, 80, "მომწერეთ", 54, 900, 900, DARK)
-        d.text((162, 120), "Send me a DM", font=font(EN[700], 30), fill=TEAL, anchor="ls")
-        badge = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
-        bd = ImageDraw.Draw(badge)
-        bd.ellipse((0, 0, 63, 63), fill=(239, 68, 68, 255))
-        bd.text((32, 33), "1", font=font(EN[800], 34), fill=WHITE, anchor="mm")
-        _track_cache["dm"] = (Patch(shadowed(im, radius=16, alpha=120)), Patch(badge))
-    p, badge = _track_cache["dm"]
-    k = (t - s + 0.05) / 0.22
-    out = clamp((t - e) / 0.15)
-    pulse = 1 + 0.035 * math.sin((t - s) * 2 * math.pi * 1.6) if k >= 1 else 0.85 + 0.15 * ease_out_back(k)
-    blend(frame, p, W / 2 - 10, 1010, opacity=clamp(k * 2) * (1 - out), scale=pulse)
-    kb = (t - s - 0.12) / 0.18
-    if kb > 0:
-        blend(frame, badge, W / 2 - 10 + 330 * pulse, 1010 - 66 * pulse, opacity=clamp(kb * 2) * (1 - out),
-              scale=0.4 + 0.6 * ease_out_back(kb, 2.6))
+        cx = im.width / 2
+        draw_mixed(d, cx - wg / 2, 80, "მომწერეთ", 52, 800, 800, WHITE)
+        d.text((cx, 112), "SEND ME A DM", font=font(EN[700], 22), fill=TEAL_LIGHT, anchor="ms")
+        _track_cache["dm"] = Patch(im)
+    p = _track_cache["dm"]
+    a = ease_out_cubic((t - s + 0.05) / 0.4)
+    out = clamp((t - e) / 0.2)
+    breathe = 1 + 0.015 * math.sin((t - s) * 2 * math.pi * 0.9)
+    blend_glass(frame, p, W / 2 - 10, 1010 + 20 * (1 - a), opacity=a * (1 - out), scale=breathe)
 
 
-# ---- sparkles
-def star_patch(size, color):
-    s = size * 4
-    im = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    c, r, q = s / 2, s / 2 * 0.95, s * 0.06
-    d.polygon([(c, c - r), (c + q, c - q), (c + r, c), (c + q, c + q), (c, c + r), (c - q, c + q),
-               (c - r, c), (c - q, c - q)], fill=color + (255,))
-    return Patch(glow(im, TEAL_LIGHT, radius=size // 2, strength=0.9, pad=size).resize(
-        (s // 2 + size, s // 2 + size), Image.LANCZOS))
+# ---- premium shine: light sweep + soft bloom on the "glow" moments
+SHINES = [(0.55, 1.2), (31.70, 1.2)]
+LOGO_SHINE = 45.95
 
 
-SPARK_STARS = [star_patch(26, WHITE), star_patch(18, (230, 255, 255)), star_patch(34, WHITE)]
-rs = np.random.default_rng(3)
-SPARKS = []
-for t0, (cx, cy, rad) in ((0.58, (390, 600, 260)), (31.74, (560, 640, 330)), (45.50, (540, 700, 380))):
-    for _ in range(14):
-        SPARKS.append((t0 + rs.uniform(0, 0.5), cx + rs.uniform(-rad, rad), cy + rs.uniform(-rad * 0.8, rad * 0.8),
-                       rs.integers(0, 3), rs.uniform(0.45, 0.8)))
-
-
-def draw_sparkles(frame, t):
-    for t0, x, y, k, life in SPARKS:
-        a = (t - t0) / life
-        if 0 <= a <= 1:
-            env = math.sin(math.pi * a)
-            blend(frame, SPARK_STARS[k], x, y, opacity=env, scale=0.4 + 0.8 * env)
+def draw_shine(frame, t):
+    for t0, d in SHINES:
+        if t0 - 0.3 <= t <= t0 + d + 0.3:
+            bloom(frame, 0.32 * math.sin(math.pi * clamp((t - t0 + 0.3) / (d + 0.6))))
+            light_sweep(frame, t, t0, dur=d, strength=0.22, width=190)
 
 
 # ---- flashes
@@ -769,39 +784,41 @@ def draw_endcard(frame, t, s=45.45):
     wash[:] = (38, 30, 4)  # BGR dark teal
     cv2.addWeighted(frame, 1 - 0.74 * k, wash, 0.74 * k, 0, dst=frame)
     if "end" not in _track_cache:
-        logo = glow(text_img("BioReFeel®", 124, ew=900), TEAL, radius=30, strength=1.1)
-        name_ge = shadowed(text_img("ექიმი ლუკა ჩიგოგიძე", 60, gw=900), alpha=120)
-        name_en = text_img("DR. LUKA CHIGOGIDZE", 34, ew=800, fill=TEAL_LIGHT, tracking=5)
-        dm = pill(760, 110, (255, 255, 255, 250))
-        d = ImageDraw.Draw(dm)
-        dm.alpha_composite(emoji_img("📩", 56), (34, 27))
-        draw_mixed(d, 112, 70, "მომწერეთ", 44, 900, 900, DARK)
-        wge = mixed_width(d, "მომწერეთ", 44, 900, 900)
-        d.text((112 + wge + 18, 68), "· DM for a consultation", font=font(EN[700], 28), fill=TEAL, anchor="ls")
-        dm = dm.crop((0, 0, int(min(760, 112 + wge + 18 + d.textlength("· DM for a consultation",
-                                                                       font=font(EN[700], 28)) + 40)), 110))
-        dm2 = pill(dm.width, 110, (255, 255, 255, 250))
-        dm2.alpha_composite(dm)
+        logo = glow(text_img("BioReFeel®", 118, ew=800), TEAL, radius=34, strength=0.7)
+        name_ge = shadowed(text_img("ექიმი ლუკა ჩიგოგიძე", 56, gw=700), alpha=120)
+        name_en = text_img("DR. LUKA CHIGOGIDZE", 30, ew=700, fill=TEAL_LIGHT, tracking=9)
+        tmp = ImageDraw.Draw(Image.new("RGBA", (8, 8)))
+        wge = mixed_width(tmp, "მომწერეთ", 42, 800, 800)
+        wen = tmp.textlength("DM FOR A CONSULTATION", font=font(EN[700], 22))
+        dm2 = glass_pill(int(44 + wge + 28 + wen + 44), 104, radius=52)
+        d = ImageDraw.Draw(dm2)
+        draw_mixed(d, 44, 66, "მომწერეთ", 42, 800, 800, WHITE)
+        d.line([(44 + wge + 14, 40), (44 + wge + 14, 66)], fill=TEAL_LIGHT + (200,), width=2)
+        d.text((44 + wge + 28, 63), "DM FOR A CONSULTATION", font=font(EN[700], 22), fill=TEAL_LIGHT,
+               anchor="ls")
         sub = text_img("ონლაინ ან პირისპირ · Online or in-person", 30, gw=500, ew=500, fill=(225, 240, 242))
         disc = text_img("შედეგი ინდივიდუალურია · Individual results may vary", 22, gw=500, ew=500,
                         fill=(170, 200, 205))
         _track_cache["end"] = [(Patch(logo), 700), (Patch(name_ge), 880), (Patch(name_en), 960),
                                (Patch(dm2), 1100), (Patch(sub), 1200), (Patch(disc), 1480)]
     for i, (p, y) in enumerate(_track_cache["end"]):
-        a = (t - s - 0.12 - 0.08 * i) / 0.3
-        blend(frame, p, W / 2, y + 30 * (1 - ease_out_cubic(a)), opacity=clamp(a * 1.5),
-              scale=(0.85 + 0.15 * ease_out_back(a)) if i in (0, 3) else 1.0)
+        a = ease_out_cubic((t - s - 0.12 - 0.09 * i) / 0.5)
+        if i == 3:
+            blend_glass(frame, p, W / 2, y + 24 * (1 - a), opacity=a)
+        else:
+            blend(frame, p, W / 2, y + 24 * (1 - a), opacity=a, scale=1.03 - 0.03 * a)
+    light_sweep(frame, t, LOGO_SHINE, dur=1.3, strength=0.18, width=150)
 
 
 # ===================================================================== audio
 def build_audio(path_out, duration):
     sr = sfx.SR
     ev = [(0.02, sfx.shutter(), "start"), (2.63, sfx.shutter(-20), "start"),
-          (0.58, sfx.shimmer(1.0, -26), "start"), (31.74, sfx.shimmer(1.0, -25), "start"),
+          (0.45, sfx.swell(1.6, -24), "start"), (31.60, sfx.swell(1.6, -24), "start"),
           (4.85, sfx.pop(-26), "start"), (10.30, sfx.pop(-24, 700, 300), "start"),
           (26.76, sfx.riser(1.2, -21), "start"), (27.96, sfx.impact(-15), "start"),
-          (34.11, sfx.impact(-14), "start"), (38.92, sfx.chime(-19), "start"),
-          (45.50, sfx.shimmer(1.4, -24, 34), "start")]
+          (34.11, sfx.thump(-17), "start"), (38.92, sfx.chime(-21), "start"),
+          (45.50, sfx.swell(2.0, -23), "start")]
     for s in SHOTS:
         if s[4].get("whip"):
             ev.append((s[2], sfx.whoosh(0.5, -21), "center"))
@@ -828,7 +845,6 @@ def build_audio(path_out, duration):
 def render_frame(t, clips):
     f = base_frame(t, clips).copy()
     draw_flash(f, t)
-    draw_sparkles(f, t)
     draw_cards(f, t)
     draw_tracker(f, t)
     draw_nametag(f, t)
@@ -839,6 +855,7 @@ def render_frame(t, clips):
     draw_captions(f, t)
     draw_english(f, t)
     draw_endcard(f, t)
+    draw_shine(f, t) if t < 45.4 else None
     return f
 
 

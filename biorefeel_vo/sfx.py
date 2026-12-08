@@ -115,3 +115,24 @@ def build_track(events, duration):
             snd, i = snd[-i:], 0
         out[i:i + len(snd)] += snd[: len(out) - i]
     return out[: int(duration * SR)]
+
+
+def swell(d=1.6, peak_db=-24):
+    """Soft airy swell with a gentle high chord: a premium replacement for glittery shimmer."""
+    t = _t(d)
+    n = len(t)
+    air = _band(rng.standard_normal(n).astype(np.float32), 3000, 11000) * 0.5
+    chord = np.zeros(n, np.float32)
+    for f, g in ((880.0, 1.0), (1108.7, 0.7), (1318.5, 0.6), (1760.0, 0.35)):
+        chord += (g * np.sin(2 * np.pi * f * t + rng.uniform(0, 6))).astype(np.float32)
+    env = np.minimum(1, (t / (d * 0.3)) ** 1.5) * np.exp(-np.maximum(0, t - d * 0.3) / (d * 0.35))
+    return _norm((air + chord * 0.25) * env, peak_db)
+
+
+def thump(peak_db=-17):
+    """Rounded low thump (no crack): elegant emphasis."""
+    d = 0.6
+    t = _t(d)
+    f = 55 + 35 * np.exp(-t / 0.05)
+    x = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.2) * np.minimum(1, t / 0.004)
+    return _norm(x, peak_db)
