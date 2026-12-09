@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BioReFeel reel v4: Georgian voiceover, word-by-word captions, animated graphics.
+"""BioReFeel reel v5: Georgian voiceover, word-by-word captions, animated graphics.
 
 Usage: python3 render.py <proxy_dir> <vo.wav> <out.mp4> [--preview START END] [--stills t1,t2,..]
 <proxy_dir> holds IMG_99xx.mp4 clips at 1080x1920 / 30 fps.
@@ -19,8 +19,8 @@ import sfx
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROXY, VO, OUT = sys.argv[1:4]
 W, H, FPS = 1080, 1920, 30
-END = 54.65
-ENDCARD = 52.65
+END = 50.00
+ENDCARD = 48.00
 
 TEAL = (0, 168, 184)
 TEAL_LIGHT = (120, 228, 238)
@@ -201,42 +201,37 @@ WORDS = TL["words"]
 
 # (clip, src_start, t0, t1, options)
 SHOTS = [
-    # hook: "the most expensive effect you can't create with makeup…"
-    ("IMG_9948", 0.30, 0.00, 1.45, dict(punch=0.10, focus=(0.42, 0.36))),
-    ("IMG_9949", 0.10, 1.45, 2.75, dict(punch=0.10, focus=(0.55, 0.40))),
-    ("IMG_9958", 0.30, 2.75, 4.10, dict(punch=0.10)),
-    # "…the natural glow of healthy skin"
-    ("IMG_9961", 0.20, 4.10, 5.55, dict(punch=0.08)),
-    ("IMG_9955", 0.40, 5.55, 7.20, dict(punch=0.05)),
-    # "meet BioReFeel — CMed Aesthetics…"
-    ("IMG_9950", 0.30, 7.20, 9.00, dict(whip=True)),
-    ("IMG_9921", 0.30, 9.00, 10.60, dict(punch=0.10)),
-    ("IMG_9924", 0.20, 10.60, 12.10, dict(whip=True)),
-    ("IMG_9952", 0.50, 12.10, 13.40, dict(punch=0.08)),
-    ("IMG_9954", 0.30, 13.40, 15.40, dict(punch=0.06)),
-    # "what makes its formula special?" -> syringe tray reveal
-    ("IMG_9924", 2.90, 15.40, 18.30, dict(whip=True)),
-    ("IMG_9962", 0.30, 18.30, 20.75, dict(whip=True, freeze=(18.40, 20.40))),
-    ("IMG_9956", 0.80, 20.75, 22.90, dict(punch=0.10)),
-    ("IMG_9958", 1.00, 22.90, 24.80, dict(whip=True)),
-    ("IMG_9959", 0.30, 24.80, 26.60, dict(punch=0.10)),
-    ("IMG_9962", 3.50, 26.60, 28.50, dict(punch=0.06)),
-    ("IMG_9961", 1.70, 28.50, 30.80, dict(whip=True, freeze=(28.56, 29.55))),
-    ("IMG_9953", 0.30, 30.80, 32.60, dict(punch=0.10)),
-    ("IMG_9960", 0.30, 32.60, 34.60, dict(whip=True, freeze=(32.74, 33.85))),
-    ("IMG_9957", 0.30, 34.60, 36.00, dict(punch=0.08)),
-    ("IMG_9962", 6.00, 36.00, 37.45, dict(punch=0.06)),
-    # "the result?" impact + checklist
-    ("IMG_9964", 0.30, 37.45, 39.40, dict(punch=0.0, impact=38.22)),
-    ("IMG_9954", 2.40, 39.40, 40.95, dict(punch=0.10)),
-    ("IMG_9960", 2.00, 40.95, 43.30, dict(punch=0.06)),
-    # "no extra volume" -> callback to the opening face shot
-    ("IMG_9948", 0.90, 43.30, 45.30, dict(whip=True, focus=(0.42, 0.36), impact=43.36)),
+    # "a new word in aesthetic medicine — BioReFeel, by CMed Aesthetics"
+    ("IMG_9950", 0.30, 0.00, 2.55, dict(punch=0.06)),
+    ("IMG_9921", 0.30, 2.55, 4.20, dict(punch=0.10)),
+    ("IMG_9924", 0.20, 4.20, 5.90, dict(whip=True)),
+    ("IMG_9952", 0.50, 5.90, 7.80, dict(punch=0.08)),
+    # "its goal: deep hydration, structure, natural beauty"
+    ("IMG_9949", 0.10, 7.80, 9.30, dict(punch=0.10, focus=(0.55, 0.40))),
+    ("IMG_9955", 0.30, 9.30, 11.40, dict(punch=0.06)),
+    ("IMG_9961", 0.30, 11.40, 13.60, dict(punch=0.06)),
+    # "without extra volume" -> face
+    ("IMG_9948", 0.90, 13.60, 15.60, dict(whip=True, focus=(0.42, 0.36), impact=13.71)),
+    # "its formula has three key components" -> syringe tray
+    ("IMG_9924", 2.85, 15.60, 18.55, dict(whip=True)),
+    ("IMG_9962", 0.30, 18.55, 21.00, dict(whip=True, freeze=(18.64, 20.65))),
+    ("IMG_9956", 0.80, 21.00, 23.10, dict(punch=0.10)),
+    ("IMG_9958", 1.00, 23.10, 25.10, dict(whip=True)),
+    ("IMG_9959", 0.30, 25.10, 27.35, dict(punch=0.08)),
+    ("IMG_9962", 3.50, 27.35, 29.70, dict(whip=True, freeze=(27.52, 28.45))),
+    ("IMG_9953", 0.30, 29.70, 31.45, dict(punch=0.10)),
+    ("IMG_9960", 0.30, 31.45, 33.60, dict(whip=True, freeze=(31.65, 32.75))),
+    ("IMG_9957", 0.30, 33.60, 35.20, dict(punch=0.08)),
+    ("IMG_9954", 0.30, 35.20, 37.20, dict(punch=0.06)),
+    # "result?" impact + checklist
+    ("IMG_9964", 0.30, 37.20, 38.50, dict(punch=0.0, impact=37.34)),
+    ("IMG_9954", 2.40, 38.50, 40.10, dict(punch=0.10)),
+    ("IMG_9960", 2.00, 40.10, 42.10, dict(punch=0.06)),
     # DM call to action
-    ("IMG_9950", 2.60, 45.30, 47.00, dict(punch=0.08)),
-    ("IMG_9952", 2.30, 47.00, 49.20, dict(punch=0.08)),
-    ("IMG_9960", 4.60, 49.20, 50.90, dict(whip=True)),
-    ("IMG_9942", 0.00, 50.90, END, dict(punch=0.06)),
+    ("IMG_9950", 2.60, 42.10, 43.90, dict(whip=True)),
+    ("IMG_9952", 2.30, 43.90, 45.90, dict(punch=0.08)),
+    ("IMG_9960", 4.60, 45.90, 47.60, dict(whip=True)),
+    ("IMG_9942", 0.00, 47.60, END, dict(punch=0.06)),
 ]
 WHIP = 0.10  # seconds each side of a whip cut
 
@@ -345,7 +340,7 @@ def base_frame(t, clips):
     if frozen:
         z += 0.05 * ease_out_cubic((t - fr[0]) / (fr[1] - fr[0]))
     dx, dy = (0, 0)
-    for it in (38.22,):
+    for it in (37.34,):
         sx, sy = shake_offset(t, it)
         dx, dy = dx + sx, dy + sy
 
@@ -373,9 +368,15 @@ def base_frame(t, clips):
 EXCLUDE = set()
 for i, w in enumerate(WORDS):
     c = w["chunk"]
-    if c in (5, 9, 11, 12, 13):        # replaced by cards / impact / checklist / volume line
+    if c in (6, 7):                                  # "შედეგი?" impact, results checklist
         EXCLUDE.add(i)
-    if c == 8 and w["w"] == "ამინომჟავები":
+    if c == 1 and w["s"] >= 13.6:                    # "ზედმეტი მოცულობის გარეშე" -> volume line
+        EXCLUDE.add(i)
+    if c == 3 and w["s"] < 20.8:                     # "80 მილიგრამი ჰიალურონის მჟავა" -> card 01
+        EXCLUDE.add(i)
+    if c == 4 and w["w"].startswith("ამინომჟავები"):  # card 02
+        EXCLUDE.add(i)
+    if c == 5 and w["s"] < 32.7:                     # "ქარვის მჟავა" -> card 03
         EXCLUDE.add(i)
 EMOJI_AFTER = {}
 SPARKLE_WORD = "ბზინვარე,"
@@ -462,17 +463,17 @@ def draw_captions(frame, t):
 
 # English line under the captions: (start, end, text)
 ENGLISH = [
-    (0.20, 4.10, "The most expensive effect you can't create with makeup…"),
-    (4.43, 7.00, "…is the natural glow of healthy skin"),
-    (7.36, 10.75, "Meet BioReFeel — the new product by CMed Aesthetics"),
-    (10.80, 15.40, "for those who want to improve skin quality, not change their face shape"),
-    (15.65, 18.30, "What makes its formula special?"),
-    (21.06, 23.35, "in three different molecular weights"),
-    (23.45, 28.40, "for intense hydration — in both the surface and the deep layers"),
-    (29.55, 32.55, "to improve skin structure and firmness"),
-    (33.90, 37.35, "to support the skin's natural renewal processes"),
-    (45.54, 49.20, "To plan your treatment, send me a direct message"),
-    (49.38, 52.60, "and together we'll choose the treatment tailored to your skin"),
+    (0.20, 2.55, "A new word in aesthetic medicine"),
+    (2.86, 4.90, "BioReFeel, by CMed Aesthetics"),
+    (4.98, 7.85, "A new approach to caring for skin quality"),
+    (7.90, 13.60, "Its goal: deep hydration, better skin structure and your natural beauty"),
+    (15.74, 18.45, "Its formula has three key components"),
+    (20.80, 23.15, "in three different molecular weights"),
+    (23.23, 27.40, "for intense hydration — in both the surface and the deep layers"),
+    (28.40, 31.40, "to improve skin structure and firmness"),
+    (32.75, 37.15, "to support natural renewal and give the skin its glow"),
+    (42.22, 44.98, "To plan your treatment, send me a direct message"),
+    (44.99, 47.95, "and together we'll choose the treatment tailored to your skin"),
 ]
 _en_cache = {}
 
@@ -550,9 +551,9 @@ def pill(w, h, fill, radius=None):
 
 # ---- ingredient cards (shown during freeze frames)
 CARDS = [
-    (18.38, 20.45, "01", "ჰიალურონის მჟავა", "HYALURONIC ACID", "80 მგ · 3 მოლეკულური წონა · 3 molecular weights"),
-    (28.54, 29.55, "02", "ამინომჟავები", "AMINO ACIDS", "სტრუქტურა და სიმკვრივე · structure & firmness"),
-    (32.72, 33.85, "03", "ქარვის მჟავა", "SUCCINIC ACID", "ბუნებრივი აღდგენა · natural renewal"),
+    (18.62, 20.65, "01", "ჰიალურონის მჟავა", "HYALURONIC ACID", "80 მგ · 3 მოლეკულური წონა · 3 molecular weights"),
+    (27.50, 28.45, "02", "ამინომჟავები", "AMINO ACIDS", "სტრუქტურა და სიმკვრივე · structure & firmness"),
+    (31.63, 32.75, "03", "ქარვის მჟავა", "SUCCINIC ACID", "აღდგენა და ბზინვარება · renewal & glow"),
 ]
 _card_cache = {}
 
@@ -589,11 +590,11 @@ def draw_cards(frame, t):
 
 
 # ---- ingredient tracker chip (open loop)
-TRACK = [(15.70, 0, "3 აქტიური კომპონენტი", "3 active ingredients"),
-         (18.38, 1, "ჰიალურონის მჟავა", "Hyaluronic acid"),
-         (28.54, 2, "ამინომჟავები", "Amino acids"),
-         (32.72, 3, "ქარვის მჟავა", "Succinic acid")]
-TRACK_END = 37.30
+TRACK = [(15.80, 0, "3 მთავარი კომპონენტი", "3 key components"),
+         (18.62, 1, "ჰიალურონის მჟავა", "Hyaluronic acid"),
+         (27.50, 2, "ამინომჟავები", "Amino acids"),
+         (31.63, 3, "ქარვის მჟავა", "Succinic acid")]
+TRACK_END = 37.15
 _track_cache = {}
 
 
@@ -636,7 +637,7 @@ def draw_tracker(frame, t):
 
 
 # ---- name tag
-def draw_nametag(frame, t, s=4.45, e=6.95):
+def draw_nametag(frame, t, s=4.30, e=6.80):
     if not (s <= t < e):
         return
     if "nt" not in _track_cache:
@@ -656,18 +657,19 @@ def draw_nametag(frame, t, s=4.45, e=6.95):
 
 
 # ---- "სასურველი შედეგი?" impact
-def draw_result_q(frame, t, s0=37.54, s=38.22, e=39.30):
+def draw_result_q(frame, t, s0=37.34, s=37.34, e=38.45, pre=False):
     if not (s0 - 0.02 <= t < e + 0.15):
         return
     if "rq" not in _track_cache:
         g = glow(text_img("შედეგი?", 170, gw=900), TEAL, radius=26, strength=1.2)
-        pre = shadowed(text_img("სასურველი", 64, gw=700), radius=12, alpha=160)
+        pre_im = shadowed(text_img("სასურველი", 64, gw=700), radius=12, alpha=160)
         _track_cache["rq"] = (Patch(g), Patch(text_img("THE RESULT?", 54, ew=900, fill=TEAL_LIGHT, tracking=8)),
-                              Patch(pre))
+                              Patch(pre_im))
     a, b, c = _track_cache["rq"]
     out = clamp((t - e) / 0.15)
     kp = ease_out_cubic((t - s0) / 0.35)
-    blend(frame, c, W / 2, 735 + 18 * (1 - kp), opacity=kp * (1 - out))
+    if pre:
+        blend(frame, c, W / 2, 735 + 18 * (1 - kp), opacity=kp * (1 - out))
     if t < s - 0.02:
         return
     k = (t - s) / 0.14
@@ -677,11 +679,11 @@ def draw_result_q(frame, t, s0=37.54, s=38.22, e=39.30):
 
 
 # ---- results checklist
-CHECKS = [(39.43, "მკვრივი", "Firm"),
-          (39.93, "დატენიანებული", "Hydrated"),
-          (41.00, "ბზინვარე", "Glowing"),
-          (41.63, "სიცოცხლით სავსე", "Full of life")]
-CHECK_END = 43.30
+CHECKS = [(38.58, "მკვრივი", "Firm"),
+          (39.03, "დატენიანებული", "Hydrated"),
+          (39.90, "ბზინვარე", "Glowing"),
+          (40.49, "სიცოცხლით სავსე", "Full of life")]
+CHECK_END = 42.00
 
 
 
@@ -727,7 +729,7 @@ def draw_checklist(frame, t):
 
 
 # ---- "no extra volume": elegant centred type
-def draw_stamp(frame, t, s=43.36, e=45.25):
+def draw_stamp(frame, t, s=13.71, e=15.50):
     if not (s <= t < e + 0.2):
         return
     if "st" not in _track_cache:
@@ -751,7 +753,7 @@ def draw_stamp(frame, t, s=43.36, e=45.25):
 
 # ---- DM call to action
 
-def draw_dm(frame, t, s=47.03, e=49.25):
+def draw_dm(frame, t, s=43.42, e=45.70):
     if not (s - 0.05 <= t < e + 0.2):
         return
     if "dm" not in _track_cache:
@@ -771,7 +773,7 @@ def draw_dm(frame, t, s=47.03, e=49.25):
 
 
 # ---- premium shine: light sweep + soft bloom on the "glow" moments
-SHINES = [(5.95, 1.2), (40.90, 1.2)]
+SHINES = [(11.90, 1.2), (39.85, 1.1)]
 LOGO_SHINE = ENDCARD + 0.5
 
 
@@ -783,7 +785,7 @@ def draw_shine(frame, t):
 
 
 # ---- flashes
-FLASHES = [(0.0, 0.85, 0.22), (1.45, 0.55, 0.18), (38.22, 0.6, 0.2)]
+FLASHES = [(0.0, 0.6, 0.2), (37.34, 0.6, 0.2)]
 
 
 def draw_flash(frame, t):
@@ -831,11 +833,11 @@ def draw_endcard(frame, t, s=ENDCARD):
 # ===================================================================== audio
 def build_audio(path_out, duration):
     sr = sfx.SR
-    ev = [(0.02, sfx.shutter(), "start"), (1.45, sfx.shutter(-20), "start"),
-          (5.75, sfx.swell(1.6, -24), "start"), (40.80, sfx.swell(1.6, -24), "start"),
-          (4.45, sfx.pop(-26), "start"), (15.70, sfx.pop(-24, 700, 300), "start"),
-          (37.02, sfx.riser(1.2, -21), "start"), (38.22, sfx.impact(-15), "start"),
-          (43.36, sfx.thump(-17), "start"), (47.06, sfx.chime(-21), "start"),
+    ev = [(0.0, sfx.swell(1.4, -25), "start"),
+          (11.80, sfx.swell(1.6, -24), "start"), (39.75, sfx.swell(1.6, -24), "start"),
+          (4.30, sfx.pop(-26), "start"), (15.80, sfx.pop(-24, 700, 300), "start"),
+          (36.14, sfx.riser(1.2, -21), "start"), (37.34, sfx.impact(-15), "start"),
+          (13.71, sfx.thump(-17), "start"), (43.45, sfx.chime(-21), "start"),
           (ENDCARD + 0.05, sfx.swell(2.0, -23), "start")]
     for s in SHOTS:
         if s[4].get("whip"):

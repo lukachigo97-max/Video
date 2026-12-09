@@ -25,26 +25,31 @@ PRE, POST = 0.12, 0.12
 # for pieces where Whisper's word times are unreliable around a cut.
 # "say" spellings below are phonetic, used only to spread timing; never displayed.
 PIECES = [
-    (0, None, None, "ყველაზე ძვირადღირებული ეფექტი, რომელსაც მაკიაჟით ვერ შექმნით…", 0.30, False),
-    (1, None, None, "ჯანსაღი კანის ბუნებრივი ბზინვარებაა.", 0.38, False),
-    (2, None, 14.49, "გაიცანით BioReFeel — CMed Aesthetics-ის ახალი პროდუქტი მათთვის, ვისაც სურს გააუმჯობესოს კანის", 0.0, False),
-    (2, 14.89, None, "ხარისხი და არა შეცვალოს სახის ფორმა.", 0.26, True),
-    (3, None, None, "რა ხდის მის ფორმულას განსაკუთრებულს?", 0.32, False),
-    # chunk 4 = false start ("ოთხმოცი მილიგ…"), dropped
-    (5, None, None, "80 მილიგრამი ჰიალურონის მჟავა,", 0.12, False),
-    (6, None, None, "სამი განსხვავებული მოლეკულური წონით —", 0.12, False),
-    (7, None, None, "ინტენსიური დატენიანებისთვის, როგორც ზედა, ასევე ღრმა შრეებისთვის.", 0.26, False),
-    (8, None, None, "ამინომჟავები — კანის სტრუქტურისა და სიმკვრივის გასაუმჯობესებლად.", 0.26, False),
-    (9, None, None, "ქარვის მჟავა —", 0.10, False),
-    (10, None, None, "კანის ბუნებრივი აღდგენითი პროცესების ხელშესაწყობად.", 0.30, False),
-    (11, None, 42.76, "სასურველი შედეგი?", 0.50, False),
-    (11, 42.76, None, "მკვრივი, დატენიანებული, ბზინვარე და სიცოცხლით სავსე კანი", 0.12, False),
-    (12, None, None, "ზედმეტი მოცულობის გარეშე.", 0.45, False),
-    (13, None, None, "პროცედურის დასაგეგმად მომწერეთ პირად შეტყობინებაში", 0.14, False),
-    (14, None, None, "და ერთად შევარჩიოთ თქვენს კანზე მორგებული პროცედურა.", 0.0, False),
+    (0, None, None, "ახალი სიტყვა ესთეტიკურ მედიცინაში —", 0.25, False),
+    (1, None, None, "BioReFeel, CMed Aesthetics-ისგან. ეს კანის ხარისხზე ზრუნვის ახალი მიდგომაა. "
+                    "მისი მიზანი კანის ღრმა დატენიანება, სტრუქტურის გაუმჯობესება და მისი ბუნებრივი "
+                    "სილამაზის გამოვლენაა, ზედმეტი მოცულობის გარეშე.", 0.35, False),
+    (2, None, None, "მის ფორმულაში სამი მთავარი კომპონენტია.", 0.25, False),
+    (3, None, None, "80 მილიგრამი ჰიალურონის მჟავა, სამი განსხვავებული მოლეკულური წონით, "
+                    "ინტენსიური დატენიანებისთვის, როგორც ზედა, ასევე ღრმა შრეებისთვის.", 0.25, False),
+    (4, None, None, "ამინომჟავები, კანის სტრუქტურისა და სიმკვრივის გასაუმჯობესებლად.", 0.25, False),
+    (5, None, None, "ქარვის მჟავა, კანის ბუნებრივი აღდგენითი პროცესების ხელშესაწყობად და ბზინვარებისთვის.", 0.35, False),
+    (6, None, None, "შედეგი?", 0.40, False),
+    (7, None, None, "მკვრივი, დატენიანებული, ბზინვარე და სიცოცხლით სავსე კანი.", 0.30, False),
+    (8, None, None, "პროცედურის დასაგეგმად მომწერეთ პირად შეტყობინებაში და ერთად შევარჩიოთ "
+                    "თქვენს კანზე მორგებული პროცედურა.", 0.0, False),
 ]
-SAY = {"BioReFeel": "ბიორეფილ", "—": "", "…": "", "CMed": "სიმედ", "Aesthetics-ის": "ესთეტიქსის",
+SAY = {"BioReFeel": "ბიორეფილ", "BioReFeel,": "ბიორეფილ", "Aesthetics-ისგან.": "ესთეტიქსისგან", "—": "", "…": "", "CMed": "სიმედ", "Aesthetics-ის": "ესთეტიქსის",
        "80": "ოთხმოცი"}
+
+# Softer voice polish for a deep voice recorded close to a phone: trim sub-bass and boom
+# without losing depth, ease the 3-5 kHz edge, de-ess, gentle compression.
+VOICE_CHAIN = ("highpass=f=70:p=2,highpass=f=70:p=2,lowshelf=f=140:g=-3,"
+               "equalizer=f=300:t=q:w=1.2:g=-1.5,equalizer=f=3200:t=q:w=1.4:g=-2.5,"
+               "equalizer=f=5500:t=q:w=1.5:g=-1,deesser=i=0.4:m=0.5:f=0.5,"
+               "highshelf=f=11000:g=1,lowpass=f=15000,"
+               "acompressor=threshold=-22dB:ratio=2:attack=20:release=250:knee=8:makeup=2,"
+               "loudnorm=I=-15:TP=-1.5:LRA=7")
 
 PUNCT = ".,?!—:;"
 
@@ -114,11 +119,9 @@ def main():
     vo = np.concatenate(pieces)
     raw = os.path.join(OUT, "vo_raw.f32")
     vo.astype(np.float32).tofile(raw)
-    # voice polish: low cut, gentle presence lift, compression, Instagram loudness
+    # voice polish (see VOICE_CHAIN), then Instagram loudness
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", raw,
-                    "-af", "highpass=f=75,equalizer=f=3500:t=q:w=1.2:g=2,equalizer=f=250:t=q:w=1:g=-1.5,"
-                    "acompressor=threshold=-20dB:ratio=3:attack=8:release=120:makeup=2,"
-                    "loudnorm=I=-15:TP=-1.5:LRA=7",
+                    "-af", VOICE_CHAIN,
                     "-ar", str(SR), os.path.join(OUT, "vo.wav")], check=True)
     os.remove(raw)
     json.dump({"duration": round(len(vo) / SR, 3), "words": words, "phrases": phrases},
