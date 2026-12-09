@@ -117,9 +117,11 @@ SHOTS = [
     ("BA3", 0, BA_D),
     # facts
     ("profile", 0.0, 2.0),
-    # outro
-    ("smile", 0.0, 4.6),
+    # outro: doctor looks into the camera (slowed, then holds on the last frame)
+    ("recline", 5.75, 4.6),
 ]
+# shot index -> slow-motion factor; the shot then freezes on its last frame to fill its slot
+SLOW_HOLD = {15: 2.0}
 FLASH_AT = {1, 2, 3, 4, 10, 14, 15}   # shot indices that start with a white flash
 BA_FIRST = 10
 
@@ -186,6 +188,9 @@ def render_shots():
             continue
         # punch-in: start 10% zoomed, settle to 1.0 in 0.25 s, then a slow push to +5%
         z = f"(1+0.10*max(0,1-t/0.25)+0.05*t/{d})"
+        slow = SLOW_HOLD.get(i)
+        if slow:
+            z = "1"  # no punch-in on the closing shot: keep it calm
         if clip in LANDSCAPE:
             # blurred full-bleed background + framed close-up so faces are not cropped
             vf = (
@@ -200,6 +205,8 @@ def render_shots():
                 f"scale=w='trunc(1080*{z}/2)*2':h=-2:eval=frame:flags=bicubic,"
                 "crop=1080:1920"
             )
+        if slow:
+            vf = f"setpts={slow}*PTS," + vf + f",tpad=stop_mode=clone:stop_duration={d}"
         vf += ",eq=contrast=1.05:saturation=1.05"
         if i in FLASH_AT:
             vf += ",fade=t=in:st=0:d=0.15:color=white"
