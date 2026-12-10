@@ -103,7 +103,7 @@ CARDS = {
         "tag_pos": "bl",
         "items": [
             ("თვალის არტერია დაიხშო", "FEEDS THE RETINA, EYE MUSCLES + LIDS", False),
-            ("ქუთუთოები აღდგა", "SWELLING AND PTOSIS RESOLVED", False),
+            ("ქუთუთოს ფუნქცია აღდგა", "SWELLING, PTOSIS + LAGOPHTHALMOS RESOLVED", False),
             ("მხედველობის ცვლილებები დარჩა", "LEFT EYE: NO LIGHT PERCEPTION", True),
         ],
     },
