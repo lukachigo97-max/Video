@@ -150,7 +150,9 @@ def make_graphics():
                 gfx.label_png(p, lab, HANDLE)
                 a = b["phrases"][lab["at"]][0] - 0.05
                 z = b["phrases"][labs[j + 1]["at"]][0] - 0.05 if j + 1 < len(labs) else b["out_e"]
-                fade_in = j == 0  # a build-up step replaces the previous one without a fade
+                # a build-up step of the same list replaces the previous one without a fade
+                fade_in = not (j > 0 and labs[j - 1].get("title_ka") and
+                               labs[j - 1].get("title_ka") == lab.get("title_ka"))
                 fade_out = j == len(labs) - 1 and lab["kind"] != "end"
                 labels.append((p, max(b["out_s"], a), z, fade_in, fade_out))
     return cards, labels

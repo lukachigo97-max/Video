@@ -5,52 +5,32 @@ cut with three full-screen case cards using the pictures from the reference. No 
 
 ## Script to read on camera
 
-Pause for a breath between lines; the pauses are cut out in the edit.
+The doctor's own text (2026-12-10). Pause for a breath between lines; the pauses are cut out.
 During **CARD** lines your voice plays over the full-screen card.
 
 ### ON CAMERA: hook
-1. **ფილერმა გლაბელაში შეიძლება სიბრმავე გამოიწვიოს.**  
-   _Filler in the glabella can cause blindness._
-2. **აი, როგორ ხდება ეს რეალურად.**  
-   _Here's how it really happens._
+1. **სიბრმავე, რომელიც გლაბელას ზონაში ფილერის ინექციის შემდეგ განვითარდა.**  
+   _Blindness that developed after a filler injection in the glabella._
 
 ### CARD: case
-3. **გერმანია. 43 წლის ქალი, პირველი ფილერი გლაბელაში.**  
-   _Germany. A 43-year-old woman, her first filler in the glabella._
-4. **სულ 0.7 მილილიტრი, და არა ექიმის მიერ.**  
-   _Just 0.7 ml, and not done by a doctor._
-5. **ინექციის დროსვე მარცხენა თვალში დაუბნელდა.**  
-   _During the injection, her left eye went dark._
-
-### ON CAMERA: hour
-6. **ინექტორმა ზონა მოზილა და დაელოდა.**  
-   _The injector massaged the area and waited._
-7. **საავადმყოფოში ის მხოლოდ ერთი საათის შემდეგ მივიდა.**  
-   _She reached the hospital only an hour later._
+2. **0.7 მლ ფილერის შეყვანის შემდეგ პაციენტს მალევე დაეწყო ცვლილებები მხედველობაზე და მარცხენა თვალის ფუნქციაზე.**  
+   _Soon after 0.7 ml of filler, the patient's vision and left-eye function began to change._
 
 ### CARD: day2
-8. **ორი დღის შემდეგ: შუბლზე და ცხვირზე წითელი, შეშუპებული, ჩალურჯებული კანი,**  
-   _Two days later: red, swollen, bruised skin on the forehead and nose,_
-9. **დაწეული ქუთუთო, და თვალი საერთოდ არ მოძრაობს.**  
-   _a drooping eyelid, and an eye that can't move at all._
+3. **მსგავსი ნიშნების გამოჩენისთანავე დერმატოლოგმა დაიწყო ჰიალურონიდაზას გამოყენება, ხოლო ოფთალმოლოგის მიერ დაინიშნა სტეროიდებით მკურნალობა.**  
+   _As soon as these signs appeared, a dermatologist started hyaluronidase and an ophthalmologist prescribed steroids._
 
 ### CARD: mri
-10. **ფილერმა დახშო თვალის არტერია, რომელიც კვებავს ბადურას, თვალის კუნთებს და ქუთუთოებს.**  
-   _The filler blocked the ophthalmic artery, which feeds the retina, the eye muscles and the lids._
-11. **ქუთუთოები ორნახევარ თვეში აღდგა. მხედველობა — არა.**  
-   _The lids recovered within two and a half months. Her sight did not._
+4. **2.5 თვის შემდეგ პაციენტს მაინც აღენიშნება ცვლილებები მხედველობაზე.**  
+   _Two and a half months later, her vision is still affected._
 
-### ON CAMERA: ask
-12. **ამიტომ ყოველთვის ჰკითხეთ: ვინ გიკეთებთ ინექციას,**  
-   _So always ask: who is injecting you,_
-13. **იცის თუ არა ანატომია, და აქვს თუ არა ხელთ ჰიალურონიდაზა.**  
-   _do they know the anatomy, and do they have hyaluronidase on hand._
-14. **თვალის შემთხვევაში დრო წუთებით ითვლება.**  
-   _When it's the eye, time is counted in minutes._
-
-### ON CAMERA: cta
-15. **შეინახეთ და გაუზიარეთ მას, ვინც ფილერს აპირებს.**  
-   _Save this and share it with someone planning filler._
+### ON CAMERA: lesson
+5. **მსგავს სახიფათო ზონებში ფილერის ინექციებზე უკვე ბევრი ექიმი საუბრობს, რომლებიც განსაკუთრებულ გართულებებად იქცევა.**  
+   _Many doctors already talk about filler injections in danger zones like this, because of the serious complications they can cause._
+6. **არ აქვს მნიშვნელობა, კანულას გამოიყენებთ თუ ნემსს, მსგავსი გართულებების შანსი მაინც არსებობს.**  
+   _Cannula or needle, the risk of such complications is still there._
+7. **ამიტომაც უმნიშვნელოვანესია, დროულად მოხდეს პირველადი დახმარების გაწევა და სწორი პროტოკოლით მკურნალობა.**  
+   _That's why early first aid and treatment with the right protocol matter most._
 
 ## Source
 
@@ -64,6 +44,7 @@ reached hospital 1 h later; at 2.5 months the lids had recovered, the left eye s
 
 ## Files
 
+- `reference_transcript.md`: what the doctor in the reference reel says (EN + KA)
 - `content.py`: script, card text, labels (edit wording here)
 - `photos.py <reference.mp4> photos/`: lifts the 3 pictures from the reference reel
 - `gfx.py`: card and label graphics

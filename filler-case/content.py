@@ -13,66 +13,52 @@ CITATION = ("Davidova P, Müller M, Wenner Y, König C, Kenikstul N, Kohnen T. "
             "Am J Ophthalmol Case Rep. 2022;26:101407 · CC BY-NC-ND 4.0")
 
 # ------------------------------------------------------------------ the script
-# One line per phrase. "ka" is what you say; "en" is the subtitle under it.
+# The doctor's own text (2026-12-10), one line per phrase. "ka" is what you say;
+# "en" is the subtitle under it. Captions show only on the talk segments.
 LINES = {
     "hook": [
-        ("ფილერმა გლაბელაში შეიძლება სიბრმავე გამოიწვიოს.",
-         "Filler in the glabella can cause blindness."),
-        ("აი, როგორ ხდება ეს რეალურად.",
-         "Here's how it really happens."),
+        ("სიბრმავე, რომელიც გლაბელას ზონაში ფილერის ინექციის შემდეგ განვითარდა.",
+         "Blindness that developed after a filler injection in the glabella."),
     ],
     "case": [
-        ("გერმანია. 43 წლის ქალი, პირველი ფილერი გლაბელაში.",
-         "Germany. A 43-year-old woman, her first filler in the glabella."),
-        ("სულ 0.7 მილილიტრი, და არა ექიმის მიერ.",
-         "Just 0.7 ml, and not done by a doctor."),
-        ("ინექციის დროსვე მარცხენა თვალში დაუბნელდა.",
-         "During the injection, her left eye went dark."),
-    ],
-    "hour": [
-        ("ინექტორმა ზონა მოზილა და დაელოდა.",
-         "The injector massaged the area and waited."),
-        ("საავადმყოფოში ის მხოლოდ ერთი საათის შემდეგ მივიდა.",
-         "She reached the hospital only an hour later."),
+        ("0.7 მლ ფილერის შეყვანის შემდეგ პაციენტს მალევე დაეწყო ცვლილებები "
+         "მხედველობაზე და მარცხენა თვალის ფუნქციაზე.",
+         "Soon after 0.7 ml of filler, the patient's vision and left-eye function began to change."),
     ],
     "day2": [
-        ("ორი დღის შემდეგ: შუბლზე და ცხვირზე წითელი, შეშუპებული, ჩალურჯებული კანი,",
-         "Two days later: red, swollen, bruised skin on the forehead and nose,"),
-        ("დაწეული ქუთუთო, და თვალი საერთოდ არ მოძრაობს.",
-         "a drooping eyelid, and an eye that can't move at all."),
+        ("მსგავსი ნიშნების გამოჩენისთანავე დერმატოლოგმა დაიწყო ჰიალურონიდაზას გამოყენება, "
+         "ხოლო ოფთალმოლოგის მიერ დაინიშნა სტეროიდებით მკურნალობა.",
+         "As soon as these signs appeared, a dermatologist started hyaluronidase "
+         "and an ophthalmologist prescribed steroids."),
     ],
     "mri": [
-        ("ფილერმა დახშო თვალის არტერია, რომელიც კვებავს ბადურას, თვალის კუნთებს და ქუთუთოებს.",
-         "The filler blocked the ophthalmic artery, which feeds the retina, the eye muscles and the lids."),
-        ("ქუთუთოები ორნახევარ თვეში აღდგა. მხედველობა — არა.",
-         "The lids recovered within two and a half months. Her sight did not."),
+        ("2.5 თვის შემდეგ პაციენტს მაინც აღენიშნება ცვლილებები მხედველობაზე.",
+         "Two and a half months later, her vision is still affected."),
     ],
-    "ask": [
-        ("ამიტომ ყოველთვის ჰკითხეთ: ვინ გიკეთებთ ინექციას,",
-         "So always ask: who is injecting you,"),
-        ("იცის თუ არა ანატომია, და აქვს თუ არა ხელთ ჰიალურონიდაზა.",
-         "do they know the anatomy, and do they have hyaluronidase on hand."),
-        ("თვალის შემთხვევაში დრო წუთებით ითვლება.",
-         "When it's the eye, time is counted in minutes."),
-    ],
-    "cta": [
-        ("შეინახეთ და გაუზიარეთ მას, ვინც ფილერს აპირებს.",
-         "Save this and share it with someone planning filler."),
+    "lesson": [
+        ("მსგავს სახიფათო ზონებში ფილერის ინექციებზე უკვე ბევრი ექიმი საუბრობს, "
+         "რომლებიც განსაკუთრებულ გართულებებად იქცევა.",
+         "Many doctors already talk about filler injections in danger zones like this, "
+         "because of the serious complications they can cause."),
+        ("არ აქვს მნიშვნელობა, კანულას გამოიყენებთ თუ ნემსს, "
+         "მსგავსი გართულებების შანსი მაინც არსებობს.",
+         "Cannula or needle, the risk of such complications is still there."),
+        ("ამიტომაც უმნიშვნელოვანესია, დროულად მოხდეს პირველადი დახმარების გაწევა "
+         "და სწორი პროტოკოლით მკურნალობა.",
+         "That's why early first aid and treatment with the right protocol matter most."),
     ],
 }
 
 SEGMENTS = [
     ("talk", "hook"),
     ("card", "case"),
-    ("talk", "hour"),
     ("card", "day2"),
     ("card", "mri"),
-    ("talk", "ask"),
-    ("talk", "cta"),
+    ("talk", "lesson"),
 ]
 
 # Words drawn in red in the captions (prefix match, lower-case).
-DANGER = ["სიბრმავ", "blind", "დაუბნელ", "დახშო", "ნეკროზ"]
+DANGER = ["სიბრმავ", "blind", "გართულებ", "complication"]
 
 # ------------------------------------------------------------ full-screen cards
 CARDS = {
@@ -82,63 +68,60 @@ CARDS = {
         "title": ("სისხლძარღვის", "დახშობა"),
         "title_en": "Vascular occlusion",
         "sub": ("გლაბელა → თვალის არტერია", "GLABELLAR HA FILLER → OPHTHALMIC ARTERY"),
-        "tag": "მარცხენა თვალი · LEFT EYE, 1 WEEK",
+        "tag": "მარცხენა თვალი · LEFT EYE",
         "tag_pos": "bl",
         "items": [
-            ("პირველი ფილერი გლაბელაში", "43-YEAR-OLD WOMAN · 0.7 ML · NON-MEDICAL INJECTOR", False),
-            ("სიბრმავე ინექციისთანავე", "LEFT EYE · NO LIGHT PERCEPTION", False),
-            ("ქუთუთო დაეშვა, თვალი არ მოძრაობს", "PTOSIS + COMPLETE OPHTHALMOPLEGIA", False),
-            ("მხედველობა აღარ დაბრუნდა", "VISION NEVER RETURNED", True),
+            ("0.7 მლ ფილერი გლაბელაში", "43-YEAR-OLD WOMAN · FIRST HA FILLER", False),
+            ("ცვლილებები მხედველობაზე", "STARTED SOON AFTER THE INJECTION", False),
+            ("მარცხენა თვალის ფუნქცია დაირღვა", "DROOPING LID · THE EYE COULD NOT MOVE", False),
+            ("სიბრმავე მარცხენა თვალში", "NO LIGHT PERCEPTION", True),
         ],
     },
     "day2": {
         "photo": "day2",
         "anchor": 0.9,  # keep the closed left eye in frame
         "kicker": ("ქეისი · CASE REPORT", "მე-2 დღე · DAY 2"),
-        "title": ("ორი დღის", "შემდეგ"),
-        "title_en": "Two days later",
-        "sub": ("კანი → ქუთუთო → თვალი", "SKIN → EYELID → EYE"),
+        "title": ("დროული", "მკურნალობა"),
+        "title_en": "Immediate treatment",
+        "sub": ("ჰიალურონიდაზა → სტეროიდები", "HYALURONIDASE → STEROIDS"),
         "tag": "მე-2 დღე · DAY 2",
         "tag_pos": "tl",
         "items": [
-            ("წითელი, შეშუპებული კანი", "FOREHEAD, NOSE AND UPPER LID", False),
-            ("ქუთუთო დაწეულია", "THE LEFT EYE STAYS CLOSED", False),
-            ("თვალი არ მოძრაობს", "COMPLETE OPHTHALMOPLEGIA", False),
-            ("კანზე ნეკროზი დაიწყო", "EARLY NECROSIS BY DAY 4", True),
+            ("ჰიალურონიდაზა", "STARTED BY THE DERMATOLOGIST", False),
+            ("სტეროიდებით მკურნალობა", "PRESCRIBED BY THE OPHTHALMOLOGIST", False),
+            ("შეშუპება, დაწეული ქუთუთო", "FOREHEAD, NOSE + LEFT UPPER LID", False),
+            ("თვალი ისევ არ მოძრაობს", "COMPLETE OPHTHALMOPLEGIA", True),
         ],
     },
     "mri": {
         "photo": "mri",
-        "kicker": ("ქეისი · CASE REPORT", "მე-9 დღე · DAY 9"),
-        "title": ("თვალბუდის", "შიგნით"),
-        "title_en": "Inside the orbit",
+        "kicker": ("ქეისი · CASE REPORT", "2.5 თვე · 2.5 MONTHS"),
+        "title": ("2.5 თვის", "შემდეგ"),
+        "title_en": "Two and a half months later",
         "sub": ("MRI → ინექციიდან 9 დღე", "MRI → 9 DAYS AFTER INJECTION"),
         "tag": "ისარი · COLLAPSED LEFT EYE",
         "tag_pos": "bl",
         "items": [
             ("თვალის არტერია დაიხშო", "FEEDS THE RETINA, EYE MUSCLES + LIDS", False),
-            ("ქუთუთოები 2.5 თვეში აღდგა", "SWELLING, PTOSIS, LAGOPHTHALMOS RESOLVED", False),
-            ("მხედველობა არ აღდგა", "NO LIGHT PERCEPTION AT 2.5 MONTHS", True),
+            ("ქუთუთოები აღდგა", "SWELLING AND PTOSIS RESOLVED", False),
+            ("მხედველობის ცვლილებები დარჩა", "LEFT EYE: NO LIGHT PERCEPTION", True),
         ],
     },
 }
 
 # --------------------------------------------- labels over the talking head
 # Same look as the "danger zones" reel. "at" = index of the phrase in LINES[key]
-# the label appears with; it stays until the end of that talk segment.
+# the label appears with; it stays until the next label or the segment's end.
 LABELS = {
     "hook": [{"kind": "hook", "at": 0,
-              "ka": ["რეალური შემთხვევა:", "ფილერი → სიბრმავე"],
-              "en_pre": "Real case:", "en_hot": "FILLER → BLINDNESS"}],
-    "hour": [{"kind": "zone", "at": 1, "num": "1h",
-              "ka": "ერთი საათი დაიკარგა", "en": "One hour lost"}],
-    "ask": [{"kind": "warn", "at": 0, "shown": 1, "title_ka": "ჰკითხეთ ექიმს", "title_en": "Ask your injector",
-             "items": [("ვინ გიკეთებთ ინექციას?", "Who is injecting you?"),
-                       ("იცის სახის ანატომია?", "Do they know the anatomy?"),
-                       ("აქვს ჰიალურონიდაზა?", "Is hyaluronidase on hand?")]},
-            {"kind": "warn", "at": 1, "shown": 3, "title_ka": "ჰკითხეთ ექიმს", "title_en": "Ask your injector",
-             "items": [("ვინ გიკეთებთ ინექციას?", "Who is injecting you?"),
-                       ("იცის სახის ანატომია?", "Do they know the anatomy?"),
-                       ("აქვს ჰიალურონიდაზა?", "Is hyaluronidase on hand?")]}],
-    "cta": [{"kind": "end", "at": 0}],
+              "ka": ["სისხლძარღვის დახშობის", "სწრაფი პროგრესირება"],
+              "en_pre": "Case report:", "en_hot": "GERMANY"}],
+    "lesson": [
+        {"kind": "zone", "at": 0, "num": "!", "ka": "სახიფათო ზონები", "en": "Danger zones"},
+        {"kind": "zone", "at": 1, "num": "?", "ka": "კანულა თუ ნემსი?", "en": "Cannula or needle?"},
+        {"kind": "warn", "at": 2, "shown": 3, "title_ka": "მთავარია", "title_en": "What matters most",
+         "items": [("დროული დიაგნოზი", "Early diagnosis"),
+                   ("პირველადი დახმარება", "Immediate first aid"),
+                   ("სწორი პროტოკოლი", "The right treatment protocol")]},
+    ],
 }
