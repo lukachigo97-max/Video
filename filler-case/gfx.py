@@ -376,3 +376,36 @@ def label_png(path, lab, handle):
         warning_card(path, lab["title_ka"], lab["title_en"], lab["items"], lab["shown"])
     elif k == "end":
         end_card(path, handle)
+
+
+def render_end(frame_png, handle, dur, out_path):
+    """End screen: last frame of the talk, softly blurred and dimmed, slow push-in,
+    with the series' 'save & share' card popping in."""
+    base = Image.open(frame_png).convert("RGB").resize((W, H))
+    base = base.filter(ImageFilter.GaussianBlur(10))
+    base = Image.blend(base, Image.new("RGB", (W, H), (0, 0, 0)), 0.35)
+    card_path = out_path + ".card.png"
+    end_card(card_path, handle)
+    card = Image.open(card_path)
+    proc = subprocess.Popen(
+        ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W}x{H}",
+         "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "16",
+         "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709",
+         "-colorspace", "bt709", out_path], stdin=subprocess.PIPE)
+    n = int(round(dur * FPS))
+    for f in range(n):
+        t = f / FPS
+        z = 1.0 + 0.03 * t / dur
+        cw, ch = W / z, H / z
+        bg = base.crop(((W - cw) / 2, (H - ch) / 2, (W + cw) / 2, (H + ch) / 2)).resize((W, H), Image.BILINEAR)
+        fr = bg.convert("RGBA")
+        p = ease((t - 0.1) / 0.35)
+        if p > 0:
+            s = 0.9 + 0.1 * p
+            cimg = card.resize((int(W * s), int(H * s)), Image.BILINEAR)
+            cimg.putalpha(cimg.split()[3].point(lambda v, p=p: int(v * p)))
+            # end_card draws at y=250..580; centre it on the screen (~y 795)
+            fr.alpha_composite(cimg, (int((W - cimg.width) / 2), int(545 + 250 * (1 - s) + 415 * (1 - s))))
+        proc.stdin.write(fr.tobytes())
+    proc.stdin.close()
+    proc.wait()

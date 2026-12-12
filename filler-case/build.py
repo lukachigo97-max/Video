@@ -19,6 +19,10 @@ import sys
 
 import gfx
 from content import CARDS, CITATION, DANGER, HANDLE, LABELS, LINES, SEGMENTS
+try:
+    from content import END
+except ImportError:
+    END = None
 
 BASE, TIMING, WORK, OUT = sys.argv[1:5]
 SILENT = "--silent" in sys.argv
@@ -177,11 +181,29 @@ def main():
     caption_ass(ass)
     cards, labels = make_graphics()
 
+    # end screen: frozen, blurred last frame + "save & share" card (not spoken)
+    global TOTAL
+    end_clip, end_dur = None, 0.0
+    if END:
+        end_dur = END["dur"]
+        last_src = blocks[-1]["pieces"][-1][1]
+        png = os.path.join(WORK, "end_frame.png")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{max(0, last_src - 0.05):.3f}", "-i", BASE,
+                        "-frames:v", "1", png], check=True)
+        end_clip = os.path.join(WORK, "end.mp4")
+        print(f"end screen: {end_dur:.1f}s", flush=True)
+        gfx.render_end(png, HANDLE, end_dur, end_clip)
+        TOTAL += end_dur
+
     inputs = ["-i", BASE]
     card_idx = {}
     for k, p in cards.items():
         card_idx[k] = len(inputs) // 2
         inputs += ["-i", p]
+    end_idx = None
+    if end_clip:
+        end_idx = len(inputs) // 2
+        inputs += ["-i", end_clip]
     lab0 = len(inputs) // 2
     for p, *_ in labels:
         inputs += ["-loop", "1", "-framerate", str(FPS), "-t", f"{TOTAL:.3f}", "-i", p]
@@ -192,7 +214,8 @@ def main():
         for s, e in b["pieces"]:
             d = e - s
             fc.append(f"[0:a]atrim={s:.3f}:{e:.3f},asetpts=PTS-STARTPTS,"
-                      f"afade=t=in:d=0.012,afade=t=out:st={max(0, d - 0.015):.3f}:d=0.015[a{n}]")
+                      f"afade=t=in:d=0.012,afade=t=out:st={max(0, d - 0.015):.3f}:d=0.015,"
+                      f"aformat=sample_rates=48000:channel_layouts=stereo[a{n}]")
             aparts.append(f"[a{n}]")
             if b["kind"] == "talk":
                 fc.append(f"[0:v]trim={s:.3f}:{e:.3f},setpts=PTS-STARTPTS,fps={FPS},"
@@ -203,6 +226,11 @@ def main():
             d = b["out_e"] - b["out_s"]
             fc.append(f"[{card_idx[b['key']]}:v]trim=0:{d:.3f},setpts=PTS-STARTPTS,fps={FPS},setsar=1[c{n}]")
             vparts.append(f"[c{n}]")
+    if end_clip:
+        fc.append(f"[{end_idx}:v]trim=0:{end_dur:.3f},setpts=PTS-STARTPTS,fps={FPS},setsar=1[vend]")
+        vparts.append("[vend]")
+        fc.append(f"anullsrc=r=48000:cl=stereo,atrim=0:{end_dur:.3f},asetpts=PTS-STARTPTS[aend]")
+        aparts.append("[aend]")
     fc.append("".join(vparts) + f"concat=n={len(vparts)}:v=1:a=0[vc]")
     fc.append("".join(aparts) + f"concat=n={len(aparts)}:v=0:a=1[ac]")
 

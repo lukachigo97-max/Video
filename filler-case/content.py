@@ -127,3 +127,8 @@ LABELS = {
                    ("სწორი პროტოკოლი", "The right treatment protocol")]},
     ],
 }
+
+# ------------------------------------------------------------ end screen
+# Not spoken: after the last line, the last frame freezes (blurred, dimmed) and
+# the series' "save & share" card pops in. Set to None to leave it out.
+END = {"dur": 2.6}
