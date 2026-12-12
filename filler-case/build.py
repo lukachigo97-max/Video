@@ -24,7 +24,7 @@ BASE, TIMING, WORK, OUT = sys.argv[1:5]
 SILENT = "--silent" in sys.argv
 os.makedirs(WORK, exist_ok=True)
 W, H, FPS = gfx.W, gfx.H, gfx.FPS
-PAD_IN, PAD_OUT = 0.08, 0.16  # breathing room kept around each phrase
+PAD_IN, PAD_OUT = 0.12, 0.18  # breathing room kept around each phrase
 
 timing = json.load(open(TIMING))
 words_in = timing.get("words", {})
