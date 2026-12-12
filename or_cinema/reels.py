@@ -74,14 +74,15 @@ REEL1 = dict(  # 9:16 teal: gloves on -> reveal -> fast cuts -> lights on
     name='reel1_action_teal', layout='full', look='teal', seed=101, fade_in=0.4, fade_out=1.0,
     shots=[
         # 1 the glove goes on: slow push and roll, then a zoom-through into the glove
-        dict(src=P('glove_close'), dur=2.0, path=[(0, 0.43, 0.52, 0.66), (1, 0.42, 0.50, 0.50)],
-             rot=[(0, -2.0), (1, 0.5)], dolly=0.06, focus=(0.35, 0.55), wb=0.9),
+        dict(src=P('glove_close'), dur=2.0,
+             path=[(0, 0.43, 0.52, 0.70), (0.5, 0.425, 0.51, 0.62), (1, 0.42, 0.50, 0.48)],
+             rot=[(0, -3.0), (1, 1.0)], dolly=0.06, focus=(0.35, 0.55), wb=0.9, exp=0.3),
         # 2 lands tight on the hands pulling the glove, pulls back and tilts up to his face
         dict(src=P('gloves_on'), dur=3.5,
-             path=[(0, 0.55, 0.62, 0.38), (0.15, 0.54, 0.60, 0.41), (0.60, 0.52, 0.45, 0.80),
-                   (1, 0.70, 0.31, 0.52)],
+             path=[(0, 0.55, 0.62, 0.38), (0.15, 0.54, 0.60, 0.41), (0.60, 0.58, 0.47, 0.84),
+                   (1, 0.69, 0.37, 0.62)],
              rot=[(0, 2.5), (0.6, 0.0), (1, -1.0)], dolly_kf=[(0, 0.10), (0.6, 0.0), (1, 0.06)],
-             focus=(0.80, 0.18), wb=0.9,
+             focus=(0.88, 0.20), wb=0.9, exp=0.6,
              tin=dict(ZOOM, c_out=(0.46, 0.43), s_out=1.9, n_out=7, n_in=8)),
         # 3 profile in cautery smoke: fast, then ramps into slow motion
         dict(src=V['5557'], t=0.2, dur=2.5, speed=[(0, 1.8), (0.28, 1.8), (0.48, 0.32), (1, 0.32)],
@@ -176,8 +177,8 @@ REEL3 = dict(  # 9:16 teal: lights on -> the team at work -> lights off
         dict(src=V['3306'], t=5.15, speed=0.5, dur=1.5, path=[(0, 0.55, 0.42, 0.84), (1, 0.62, 0.48, 0.74)],
              blur=BLUR['3306_team']),
         # 5 the gloved hand, then his face
-        dict(src=P('gloves_on'), dur=2.0, path=[(0, 0.25, 0.38, 0.40), (0.5, 0.47, 0.42, 0.55), (1, 0.70, 0.27, 0.50)],
-             rot=[(0, -2.0), (1, 0.5)], dolly=0.04, focus=(0.22, 0.35), wb=0.9, tin=ZOOM),
+        dict(src=P('gloves_on'), dur=2.0, path=[(0, 0.25, 0.38, 0.40), (0.5, 0.47, 0.42, 0.55), (1, 0.70, 0.30, 0.60)],
+             rot=[(0, -2.0), (1, 0.5)], dolly=0.04, focus=(0.90, 0.20), wb=0.9, exp=0.6, tin=ZOOM),
         # 6 the team under the lamps
         dict(src=V['5492'], t=6.0, speed=0.5, dur=2.0, path=[(0, 0.62, 0.52, 0.80), (1, 0.66, 0.55, 0.70)],
              stab=8, blur=BLUR['5492'], tin=WHIP_RIGHT),
