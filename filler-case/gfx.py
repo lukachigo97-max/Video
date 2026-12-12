@@ -287,7 +287,7 @@ def hook_card(path, ka, en_pre, en_hot):
     en_w = d.textlength(en_pre + " ", font=fe) + d.textlength(en_hot, font=fe)
     bw = int(max(widths + [en_w]) + pad * 2)
     bh = pad * 2 + lh * len(ka) + 70 + gap
-    x0, y0 = (W - bw) // 2, 250
+    x0, y0 = (W - bw) // 2, 180
     d.rounded_rectangle((x0, y0, x0 + bw, y0 + bh), 34, fill=CARD)
     d.rounded_rectangle((x0, y0, x0 + bw, y0 + 12), 6, fill=RED)
     y = y0 + pad + lh // 2 + 6
@@ -319,7 +319,7 @@ def zone_label(path, num, ka, en):
     badge = 84
     tw = max(d.textlength(ka, font=fk), d.textlength(en, font=fe))
     bw, bh = int(badge + 30 + tw + 50), 128
-    x0, y0 = (W - bw) // 2, 250
+    x0, y0 = (W - bw) // 2, 200
     d.rounded_rectangle((x0, y0, x0 + bw, y0 + bh), 30, fill=CARD)
     cx, cy = x0 + 22 + badge // 2, y0 + bh // 2
     d.ellipse((cx - badge // 2, cy - badge // 2, cx + badge // 2, cy + badge // 2), fill=RED)
@@ -335,9 +335,9 @@ def warning_card(path, title_ka, title_en, items, shown):
     d = ImageDraw.Draw(img)
     ft, fte = font(F_KA_BLACK, 46), font(F_EN_BOLD, 28)
     fk, fe = font(F_KA_XB, 38), font(F_EN_SB, 27)
-    pad, bw, row = 36, 900, 92
+    pad, bw, row = 32, 900, 80
     bh = pad + 58 + 40 + 14 + row * len(items) + pad - 10
-    x0, y0 = (W - bw) // 2, 215
+    x0, y0 = (W - bw) // 2, 150
     d.rounded_rectangle((x0, y0, x0 + bw, y0 + bh), 32, fill=CARD)
     d.rounded_rectangle((x0, y0, x0 + 12, y0 + bh), 6, fill=RED)
     tx = x0 + pad + 14
@@ -347,7 +347,7 @@ def warning_card(path, title_ka, title_en, items, shown):
     for i, (ka, en) in enumerate(items[:shown]):
         d.ellipse((tx, y - 9, tx + 18, y + 9), fill=RED)
         d.text((tx + 36, y), ka, font=fk, fill=WHITE, anchor="lm")
-        d.text((tx + 36, y + 38), en, font=fe, fill=(190, 198, 210), anchor="lm")
+        d.text((tx + 36, y + 34), en, font=fe, fill=(190, 198, 210), anchor="lm")
         y += row
     shadowed(img).save(path)
 

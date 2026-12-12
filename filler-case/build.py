@@ -24,7 +24,7 @@ BASE, TIMING, WORK, OUT = sys.argv[1:5]
 SILENT = "--silent" in sys.argv
 os.makedirs(WORK, exist_ok=True)
 W, H, FPS = gfx.W, gfx.H, gfx.FPS
-PAD_IN, PAD_OUT = 0.06, 0.14  # breathing room kept around each phrase
+PAD_IN, PAD_OUT = 0.08, 0.16  # breathing room kept around each phrase
 
 timing = json.load(open(TIMING))
 words_in = timing.get("words", {})
@@ -37,15 +37,28 @@ for kind, key in SEGMENTS:
     spans = timing[key]
     assert len(spans) == len(LINES[key]), f"{key}: {len(spans)} spans for {len(LINES[key])} phrases"
     b = {"kind": kind, "key": key, "pieces": [], "phrases": [], "out_s": t}
-    for i, ((s, e), (ka, en)) in enumerate(zip(spans, LINES[key])):
-        ps, pe = max(0.0, s - PAD_IN), e + PAD_OUT
-        o = t + (s - ps)
+    for i, (span, (ka, en)) in enumerate(zip(spans, LINES[key])):
+        # a phrase is [s, e] or a list of [s, e] pieces (long pauses cut out)
+        subs = span if isinstance(span[0], list) else [span]
+        pmap = []  # (src_s, src_e, out_s) per padded piece
+        for j, (s, e) in enumerate(subs):
+            ps = max(0.0, s - (PAD_IN if j == 0 else 0.04))
+            pe = e + (PAD_OUT if j == len(subs) - 1 else 0.06)
+            pmap.append((ps, pe, t))
+            b["pieces"].append((ps, pe))
+            t += pe - ps
+
+        def remap(x, pmap=pmap):
+            for ps, pe, o in pmap:
+                if x <= pe:
+                    return o + max(0.0, x - ps)
+            ps, pe, o = pmap[-1]
+            return o + (pe - ps)
+
         ws = None
         if key in words_in and i < len(words_in[key]):
-            ws = [(w, t + (wt - ps)) for w, wt in words_in[key][i]]
-        b["pieces"].append((ps, pe))
-        b["phrases"].append((o, t + (e - ps), ka, en, ws))
-        t += pe - ps
+            ws = [(w, remap(wt)) for w, wt in words_in[key][i]]
+        b["phrases"].append((remap(subs[0][0]), remap(subs[-1][1]), ka, en, ws))
     b["out_e"] = t
     blocks.append(b)
 TOTAL = t

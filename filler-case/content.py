@@ -43,8 +43,8 @@ LINES = {
          "Many doctors already talk about complications of filler injections in danger zones like this, "
          "which can end very badly."),
         ("არ აქვს მნიშვნელობა, კანულას გამოიყენებთ თუ ნემსს, "
-         "მსგავსი გართულებების შანსი მაინც არსებობს.",
-         "Cannula or needle, the risk of such complications is still there."),
+         "მსგავსი გართულებების შანსი ყოველთვის არსებობს.",
+         "Cannula or needle, the risk of such complications is always there."),
         ("ამიტომაც უმნიშვნელოვანესია, დროულად მოხდეს პირველადი დახმარების გაწევა "
          "და სწორი პროტოკოლით მკურნალობა.",
          "That's why early first aid and treatment with the right protocol matter most."),
