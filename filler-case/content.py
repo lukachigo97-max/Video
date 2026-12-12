@@ -19,11 +19,13 @@ LINES = {
     "hook": [
         ("სიბრმავე, რომელიც გლაბელას ზონაში ფილერის ინექციის შემდეგ განვითარდა.",
          "Blindness that developed after a filler injection in the glabella."),
+        ("ეს ვიდეო არის უკვე განხილული თემის გაგრძელება, სადაც ერთ-ერთ გართულებულ ქეისს განვიხილავთ.",
+         "This video continues a topic we've already covered, with one complicated case."),
     ],
     "case": [
         ("0.7 მლ ფილერის შეყვანის შემდეგ პაციენტს მალევე დაეწყო ცვლილებები "
-         "მხედველობაზე და მარცხენა თვალის ფუნქციაზე.",
-         "Soon after 0.7 ml of filler, the patient's vision and left-eye function began to change."),
+         "მარცხენა თვალის მხედველობაზე და ფუნქციაზე.",
+         "Soon after 0.7 ml of filler, the patient's left-eye vision and function began to change."),
     ],
     "day2": [
         ("მსგავსი ნიშნების გამოჩენისთანავე დერმატოლოგმა დაიწყო ჰიალურონიდაზას გამოყენება, "
@@ -32,14 +34,14 @@ LINES = {
          "and an ophthalmologist prescribed steroids."),
     ],
     "mri": [
-        ("2.5 თვის შემდეგ პაციენტს მაინც აღენიშნება ცვლილებები მხედველობაზე.",
-         "Two and a half months later, her vision is still affected."),
+        ("2.5 თვის შემდეგ პაციენტს მაინც აღენიშნება ცვლილებები მხედველობაზე, რაც გამოიხატება სიბრმავით.",
+         "Two and a half months later, her vision is still affected: she is blind in that eye."),
     ],
     "lesson": [
-        ("მსგავს სახიფათო ზონებში ფილერის ინექციებზე უკვე ბევრი ექიმი საუბრობს, "
-         "რომლებიც განსაკუთრებულ გართულებებად იქცევა.",
-         "Many doctors already talk about filler injections in danger zones like this, "
-         "because of the serious complications they can cause."),
+        ("მსგავს სახიფათო ზონებში ფილერის ინექციების გართულებაზე უკვე ბევრი ექიმი საუბრობს, "
+         "რომელიც განსაკუთრებულად რთულად შეიძლება დასრულდეს.",
+         "Many doctors already talk about complications of filler injections in danger zones like this, "
+         "which can end very badly."),
         ("არ აქვს მნიშვნელობა, კანულას გამოიყენებთ თუ ნემსს, "
          "მსგავსი გართულებების შანსი მაინც არსებობს.",
          "Cannula or needle, the risk of such complications is still there."),
@@ -104,7 +106,7 @@ CARDS = {
         "items": [
             ("თვალის არტერია დაიხშო", "FEEDS THE RETINA, EYE MUSCLES + LIDS", False),
             ("ქუთუთოს ფუნქცია აღდგა", "SWELLING, PTOSIS + LAGOPHTHALMOS RESOLVED", False),
-            ("მხედველობის ცვლილებები დარჩა", "LEFT EYE: NO LIGHT PERCEPTION", True),
+            ("სიბრმავე დარჩა", "LEFT EYE: NO LIGHT PERCEPTION", True),
         ],
     },
 }
