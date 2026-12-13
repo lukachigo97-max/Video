@@ -1,6 +1,6 @@
 """Render the OR reels (or a quick preview sheet of their shots).
 
-  python3 -I render.py --footage DIR --models DIR --cache DIR --out DIR [--reels 1,2,3]
+  python3 -I render.py --footage DIR --models DIR --cache DIR --out DIR [--reels 1,2,3,4]
                        [--preview] [--only 1,2] [--workers 4]
 
 --footage holds the clips and photos (kept out of git), --models the ONNX
@@ -37,11 +37,12 @@ def preview(reel, ctx, out_dir, only=None):
         src = cine.ShotSource(shot, ctx, cw, ch, preview=True)
         idx = [int(round(t * (src.n - 1))) for t in TAUS]
         gains, ev, mask = cine.grade_params(src.frame(src.n // 2), shot, cw, ch)
+        smask = cine.spec_mask(shot, cw, ch)
         tiles = []
         for k in idx:
             tau = src.tau(k)
             e = cine.kf_linear(shot['ev'], tau)[0] if 'ev' in shot else 0.0
-            g = fin(cine.grade(src.frame(k), look, gains * np.float32(2.0 ** e), mask))
+            g = fin(cine.grade(src.frame(k), look, gains, mask, kev=2.0 ** e, smask=smask), streak=shot.get('streak', 1.0))
             t = cv2.resize((g * 255).astype(np.uint8)[:, :, ::-1], (tw, th), interpolation=cv2.INTER_AREA)
             tiles.append(np.pad(t, ((0, 4), (0, 4), (0, 0))))
         row = np.hstack(tiles)
@@ -63,7 +64,7 @@ def main():
     ap.add_argument('--models', required=True)
     ap.add_argument('--cache', required=True)
     ap.add_argument('--out', required=True)
-    ap.add_argument('--reels', default='1,2,3')
+    ap.add_argument('--reels', default='1,2,3,4')
     ap.add_argument('--preview', action='store_true')
     ap.add_argument('--only', default='', help='only these shot numbers, e.g. 1,2')
     ap.add_argument('--workers', type=int, default=4)

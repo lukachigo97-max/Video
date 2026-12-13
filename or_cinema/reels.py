@@ -205,4 +205,64 @@ REEL3 = dict(  # 9:16 teal: lights on -> the team at work -> lights off
              stab=8, blur=BLUR['5557'], ev=LIGHTS_OFF, tin=ZOOM),
     ])
 
-REELS = {'1': REEL1, '2': REEL2, '3': REEL3}
+_REEL4_SHOTS = [
+    # 1 cold open: the lamp switches on (slow motion)
+    dict(src=V['3306'], t=0.70, speed=0.25, dur=1.5, path=[(0, 0.45, 0.50, 0.92), (1, 0.45, 0.50, 0.78)],
+         ev=LIGHTS_ON_FAST, shake=[(0.5, 7, 0.2)]),
+    # 2 his face under the lamp
+    dict(src=V['7279'], t=6.4, speed=0.5, dur=2.0, path=[(0, 0.45, 0.52, 0.92), (1, 0.52, 0.55, 0.84)],
+         exp=0.3, tin=FLASH),
+    # 3 profile in cautery smoke: fast, then ramps into slow motion
+    dict(src=V['5557'], t=0.2, dur=2.5, speed=[(0, 1.8), (0.28, 1.8), (0.48, 0.32), (1, 0.32)],
+         path=[(0, 0.47, 0.45, 0.80), (1, 0.50, 0.42, 0.70)], stab=8, blur=BLUR['5557'], tin=WHIP_LEFT),
+    # 4 looks up
+    dict(src=V['2294'], t=1.2, speed=0.5, dur=1.5, path=[(0, 0.42, 0.40, 0.84), (1, 0.40, 0.40, 0.74)],
+         stab=8, streak=0),
+    # 5 the team under the lamps, slow motion through the smoke
+    dict(src=V['5492'], t=0.0, speed=0.5, dur=2.0, path=[(0, 0.50, 0.50, 1.0), (1, 0.55, 0.52, 0.90)],
+         stab=8, blur=BLUR['5492'], tin=ZOOM),
+    # 6-8 a burst of one-second cuts: punch-in, head turn, headlights
+    dict(src=V['8097'], t=4.0, speed=0.5, dur=1.0,
+         path=[(0, 0.35, 0.40, 0.64), (0.45, 0.35, 0.40, 0.62), (0.52, 0.35, 0.38, 0.50), (1, 0.36, 0.38, 0.48)],
+         shake=[(0.5, 10, 0.15)], stab=10, streak=0.35, tin=WHIP_RIGHT),
+    dict(src=V['2294'], t=4.8, speed=1.0, dur=1.0, path=[(0, 0.42, 0.40, 0.84), (1, 0.40, 0.42, 0.78)],
+         stab=8, streak=0),
+    dict(src=V['7279'], t=2.3, speed=0.5, dur=1.0, path=[(0, 0.50, 0.48, 0.94), (1, 0.55, 0.52, 0.86)]),
+    # 9 from below, slow motion (60 fps source)
+    dict(src=V['6612'], t=2.2, speed=0.5, dur=2.0, path=[(0, 0.50, 0.45, 0.94), (1, 0.50, 0.42, 0.84)],
+         stab=8, tin=FLASH),
+    # 10 front, under the lamp
+    dict(src=V['vc'], t=1.0, speed=1.25, dur=1.5, path=[(0, 0.55, 0.45, 0.94), (1, 0.57, 0.40, 0.80)],
+         tin=ZOOM),
+    # 11 low angle with the lamp and the nurse
+    dict(src=V['3306'], t=4.35, speed=0.5, dur=1.5, path=[(0, 0.55, 0.50, 0.94), (1, 0.60, 0.55, 0.84)],
+         tin=WHIP_UP),
+    # 12 wide at the table: looks up at the lamp
+    dict(src=V['dam'], t=11.3, speed=1.0, dur=2.0, path=[(0, 0.55, 0.42, 0.84), (1, 0.60, 0.40, 0.74)],
+         stab=10, blur=BLUR['dam'], spec_win=[(0.2, 0.1, 0.45, 0.35)]),
+    # 13 at the table, punch-in
+    dict(src=V['8097'], t=0.0, speed=0.5, dur=1.5,
+         path=[(0, 0.28, 0.38, 0.58), (0.45, 0.28, 0.38, 0.56), (0.52, 0.27, 0.36, 0.46), (1, 0.27, 0.36, 0.44)],
+         shake=[(0.75, 10, 0.15)], stab=10, streak=0.35, tin=FLASH),
+    # 14 dark room, looking down
+    dict(src=V['7279'], t=1.2, speed=0.5, dur=1.0, path=[(0, 0.55, 0.45, 0.94), (1, 0.57, 0.42, 0.86)],
+         tin=ZOOM),
+    # 15 the team again, slow motion
+    dict(src=V['5492'], t=4.0, speed=0.5, dur=1.5, path=[(0, 0.50, 0.50, 1.0), (1, 0.62, 0.55, 0.85)],
+         stab=8, blur=BLUR['5492'], tin=WHIP_LEFT),
+    # 16 profile: fast, then slow
+    dict(src=V['5557'], t=6.0, dur=2.0, speed=[(0, 1.6), (0.3, 1.6), (0.5, 0.4), (1, 0.4)],
+         path=[(0, 0.47, 0.42, 0.80), (1, 0.50, 0.40, 0.70)], stab=8, blur=BLUR['5557']),
+    # 17 looks up into the light
+    dict(src=V['2294'], t=2.4, speed=0.5, dur=2.0, path=[(0, 0.42, 0.40, 0.84), (1, 0.40, 0.38, 0.70)],
+         stab=8, streak=0, tin=WHIP_UP),
+    # 18 the lamp above him, then lights off
+    dict(src=V['5557'], t=10.0, speed=0.5, dur=2.5, path=[(0, 0.50, 0.42, 0.84), (1, 0.50, 0.40, 0.70)],
+         stab=8, blur=BLUR['5557'], ev=LIGHTS_OFF, tin=ZOOM),
+]
+
+REEL4 = dict(  # 9:16, video clips only, one darker cool grade: lights on -> fast cuts -> lights off
+    name='reel4_mix_cool', layout='full', look='cool', seed=404, fade_in=0.0, fade_out=0.8,
+    shots=[dict(s, key_level=0.60) for s in _REEL4_SHOTS])
+
+REELS = {'1': REEL1, '2': REEL2, '3': REEL3, '4': REEL4}

@@ -313,6 +313,18 @@ LOOKS = {
         sh_tint=(0.008, -0.005), hi_tint=(-0.020, 0.013),
         halation=0.16, hal_tint=(1.0, 0.45, 0.24), bloom=0.07, hl=(0.48, 0.88),
         vignette=0.42, grain=0.018, grain_size=1.5, chroma_grain=0.22),
+    # Darker and colder than 'teal': deeper blue-teal blacks, darker mids, muted skin,
+    # near-neutral highlights, and thin blue anamorphic streaks off the lamps.
+    'cool': dict(
+        mono=False, knee=0.52,
+        curve=([0, .15, .30, .55, .80, 1.0], [0, .006, .075, .345, .69, 1.0]),
+        black=(0.030, 0.044, 0.058), white=0.90,
+        sat=0.50, sat_skin=0.66, blue_rot=0.28, cyan_desat=0.30,
+        sh_tint=(0.016, -0.010), hi_tint=(0.0, 0.0),
+        spec=1.3, spec_hl=(0.86, 0.97), spec_chroma=0.3,
+        halation=0.10, hal_tint=(0.85, 0.92, 1.0), bloom=0.08, hl=(0.48, 0.88),
+        streak=0.10, streak_tint=(0.30, 0.60, 1.0), streak_len=0.22, streak_hl=(0.70, 0.80),
+        vignette=0.52, grain=0.018, grain_size=1.5, chroma_grain=0.18),
     'bw': dict(
         mono=True, knee=0.60, mix=(0.36, 0.50, 0.14),
         curve=([0, .12, .30, .55, .80, 1.0], [0, .02, .14, .47, .80, 1.0]),
@@ -335,10 +347,25 @@ def shoulder(lin, knee):
     return np.where(lin < knee, lin, knee + span * (1.0 - np.exp(-over / span))).astype(np.float32)
 
 
-def grade(img, look, gains, mask=None):
-    """Grade one frame (float RGB 0..1) with per-shot linear gains and power-window mask."""
+def grade(img, look, gains, mask=None, kev=1.0, smask=None):
+    """Grade one frame (float RGB 0..1) with per-shot linear gains and power-window mask;
+    kev is the extra keyframed / transition exposure factor, smask limits where clipped
+    highlights are kept bright (see spec_mask)."""
     look = _prepare_look(look)
-    lin = to_lin(img) * np.asarray(gains, np.float32)
+    src = to_lin(img)
+    lin = src * np.asarray(gains, np.float32)
+    if look.get('spec', 0) > 0:
+        # a darker exposure must not grey out what was clipped in the source (lamps,
+        # specular glints): those stay at least `spec`, mostly neutral
+        hot = smoothstep(look['spec_hl'][0], look['spec_hl'][1], luma(img))
+        if smask is not None:
+            hot = hot * smask
+        hot = hot[..., None]
+        ys = luma(src)[..., None]
+        tgt = look['spec'] * (ys + look.get('spec_chroma', 0.3) * (src - ys))
+        lin = lin + hot * np.maximum(tgt - lin, 0.0)
+    if kev != 1.0:
+        lin = lin * np.float32(kev)
     if mask is not None:
         lin *= mask[..., None]
     g = to_gamma(shoulder(lin, look['knee']))
@@ -406,6 +433,17 @@ def auto_gains(img, shot, key_mask=None):
     return gains * (2.0 ** ev), ev
 
 
+def spec_mask(shot, cw, ch):
+    """Where clipped highlights are kept bright: everywhere, unless the shot lists ellipses
+    (cx, cy, rx, ry) in spec_win, e.g. to keep a blown-out field from glowing."""
+    if 'spec_win' not in shot:
+        return None
+    m = np.zeros((ch, cw), np.float32)
+    for cx, cy, rx, ry in shot['spec_win']:
+        m = np.maximum(m, 1.0 - smoothstep(0.7, 1.0, ellipse_r(cw, ch, cx, cy, rx, ry)))
+    return m
+
+
 def window_mask(w, h, wins):
     """Power windows: list of (cx, cy, rx, ry, stops_outside) in content-normalised units."""
     if not wins:
@@ -438,7 +476,7 @@ class Finisher:
         sm = cv2.GaussianBlur(sm, (0, 0), max(0.6, sigma_frac * w / f))
         return cv2.resize(sm, (w, h), interpolation=cv2.INTER_CUBIC)
 
-    def __call__(self, img, alpha=1.0):
+    def __call__(self, img, alpha=1.0, streak=1.0):
         L = self.look
         Y = luma(img)
         hl = smoothstep(L['hl'][0], L['hl'][1], Y)
@@ -448,6 +486,18 @@ class Finisher:
         out = 1.0 - (1.0 - img) * (1.0 - np.clip(glow, 0, 1))
         bloom = np.maximum(self._blur(src, 0.05), 0) * L['bloom']
         out = 1.0 - (1.0 - out) * (1.0 - np.clip(bloom, 0, 1))
+        if L.get('streak', 0) > 0 and streak > 0:
+            # anamorphic streaks: thin horizontal glow off the hottest points, a short bright
+            # core plus a long faint tail, soft-saturating so a lamp full of LEDs never bands
+            f = 8
+            pts = smoothstep(L['streak_hl'][0], L['streak_hl'][1], Y)
+            sm = cv2.resize(pts, (self.cw // f, self.ch // f), interpolation=cv2.INTER_AREA)
+            sx = L['streak_len'] * self.cw / f
+            st = (cv2.GaussianBlur(sm, (0, 0), sigmaX=sx, sigmaY=0.6) * 0.75
+                  + cv2.GaussianBlur(sm, (0, 0), sigmaX=sx * 0.2, sigmaY=0.6) * 0.25) * sx
+            st = cv2.resize(st, (self.cw, self.ch), interpolation=cv2.INTER_LINEAR)
+            sg = (1.0 - np.exp(-L['streak'] * streak * st))[..., None] * np.asarray(L['streak_tint'], np.float32)
+            out = 1.0 - (1.0 - out) * (1.0 - sg)
         out *= self.vig[..., None]
         n = self.rng.standard_normal((self.gh, self.gw), dtype=np.float32)
         n = cv2.resize(n, (self.cw, self.ch), interpolation=cv2.INTER_CUBIC) * self.gnorm
@@ -961,6 +1011,7 @@ def render_segment(job):
     src = ShotSource(shot, ctx, cw, ch, raw_path=raw_path)
     n = src.n
     gains, ev0, mask = grade_params(src.frame(n // 2), shot, cw, ch)
+    smask = spec_mask(shot, cw, ch)
     fin = Finisher(look, cw, ch, seed=job['seed'])
     W, H = CANVAS
     oy, ox = (H - ch) // 2, (W - cw) // 2
@@ -971,13 +1022,14 @@ def render_segment(job):
         tau = src.tau(i)
         fx = transition_fx(i, n, job.get('tin'), job.get('tout'))
         ev = fx.get('ev', 0.0) + (kf_linear(shot['ev'], tau)[0] if 'ev' in shot else 0.0)
-        g = apply_fx(grade(src.frame(i), look, gains * np.float32(2.0 ** ev), mask), fx)
+        g = apply_fx(grade(src.frame(i), look, gains, mask, kev=2.0 ** ev, smask=smask), fx)
         alpha = fx.get('alpha', 1.0)
         if i < fi:
             alpha *= ease((i + 1) / (fi + 1), 'inout')
         if i >= n - fo:
             alpha *= ease((n - i) / (fo + 1), 'inout')
-        canvas[oy:oy + ch, ox:ox + cw] = (fin(g, alpha) * 255.0 + 0.5).astype(np.uint8)
+        sk = shot.get('streak', 1.0) * (1.0 - fx.get('flash', 0.0))
+        canvas[oy:oy + ch, ox:ox + cw] = (fin(g, alpha, streak=sk) * 255.0 + 0.5).astype(np.uint8)
         enc.write(canvas)
     rc = enc.close()
     src.raw = None
