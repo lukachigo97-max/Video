@@ -262,6 +262,24 @@ def hook_label(ka, en, name):
     return save(im, name)
 
 
+def title_ka(text, cy, name, size=92):
+    """Large white Georgian headline with a soft shadow (no English line)."""
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    f = font(F_KA_BOLD, size)
+    while d.textlength(text, font=f) > 980:
+        size -= 4
+        f = font(F_KA_BOLD, size)
+    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).text((W / 2, cy + 6), text, font=f, fill=(0, 0, 0, 170), anchor="mm")
+    im = Image.alpha_composite(im, sh.filter(ImageFilter.GaussianBlur(10)))
+    d = ImageDraw.Draw(im)
+    d.text((W / 2, cy), text, font=f, fill=WHITE, anchor="mm")
+    tw = d.textlength(text, font=f)
+    d.rounded_rectangle((W / 2 - tw / 4, cy + size * 0.7, W / 2 + tw / 4, cy + size * 0.7 + 8), 4, fill=ROSE)
+    return save(im, name)
+
+
 def big_text(en, ka, cy=1520, name="big", size=130):
     """Huge white headline with shadow and a rose Georgian pill under it."""
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -404,8 +422,7 @@ def end_card():
 def overlays():
     O = []  # (png, start, end, slide)
     s = shot_start
-    O.append((big_text("Wrinkles?", "ნაოჭები გაწუხებთ?", cy=150, name="hook0", size=120),
-              0.15, s(3), False))
+    O.append((title_ka("ბოტულინო ტოქსინი", cy=190, name="hook0"), 0.15, s(3), False))
     hook = [("ნაოჭები შუბლზე", "Forehead lines"),
             ("ნაოჭები თვალების გარშემო", "Lines around the eyes"),
             ("ნაოჭები წარბებს შორის", "Lines between the brows")]
