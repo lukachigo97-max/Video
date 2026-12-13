@@ -86,28 +86,19 @@ def draw_mixed(d, x, y, text, fe, fk, fill):
 # ---------------------------------------------------------------- shots
 # (clip, source start, duration)
 AFTER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "after")
-BA_D = 2.4  # seconds per before/after pair
-AFTER_SLOW = {1: 1.6}  # pair -> slow-motion factor for the after clip (frown attempt is short)
-# before clip, before start, before crop x (of 1280x720),  after file, after start, after crop
-BA = [
-    ("brow", 2.0, 153, "photo_brow_raise.png", None, None),
-    ("frown", 0.9, 74, "after_front.mp4", 2.9, (627, 464, 87, 0)),
-    ("squint", 0.0, 74, "after_side.mp4", 0.3, (627, 464, 127, 0)),
-    ("chin", 2.0, 153, "photo_chin.png", None, None),
-]
+BA_D = 2.8  # seconds per before/after pair: long enough to compare
+# pair n uses after/ba<n>_before.png and after/ba<n>_after.png (made by make_ba_stills.py)
+BA_N = 4
 
 # (clip, source start, duration); "BA<n>" = before/after pair n
 SHOTS = [
-    # hook: fast wrinkle cuts
-    ("squint", 0.2, 0.8),
-    ("frown", 0.9, 0.8),
-    ("brow", 0.7, 0.8),
-    ("relax", 0.1, 0.9),
+    # hook: two calm shots, no flashes
+    ("brow", 1.6, 1.7),
+    ("frown", 1.2, 1.7),
     # procedure
     ("consult", 2.2, 2.0),
     ("lamp", 3.0, 2.0),
     ("close", 0.2, 1.6),
-    ("inject_back", 1.0, 1.6),
     ("wide", 3.2, 1.8),
     ("recline", 1.6, 1.6),
     # real results
@@ -121,9 +112,10 @@ SHOTS = [
     ("recline", 5.75, 4.6),
 ]
 # shot index -> slow-motion factor; the shot then freezes on its last frame to fill its slot
-SLOW_HOLD = {15: 2.0}
-FLASH_AT = {1, 2, 3, 4, 10, 14, 15}   # shot indices that start with a white flash
-BA_FIRST = 10
+SLOW_HOLD = {12: 2.0}
+FLASH_AT = set()     # shot indices that start with a white flash
+CALM = {0, 1}        # no punch-in zoom, just a slow push
+BA_FIRST = 7
 
 
 def ba_assets():
@@ -144,33 +136,25 @@ def ba_assets():
 
 
 def render_ba(n, d, out):
-    clip, bss, bx, afile, ass, acrop = BA[n]
     bg, mask = ba_assets()
-    apath = os.path.join(AFTER, afile)
-    z = f"(1+0.05*t/{d})"
-    args = ["ffmpeg", "-v", "error", "-y", "-ss", str(bss), "-t", str(d + 0.2), "-i", src(clip)]
-    if ass is None:
-        args += ["-loop", "1", "-framerate", str(FPS), "-t", str(d + 0.2), "-i", apath]
-        acrop = "crop=1280:947:0:0"
-    else:
-        slow = AFTER_SLOW.get(n, 1.0)
-        args += ["-ss", str(ass), "-t", str(d / slow + 0.2), "-i", apath]
-        acrop = f"setpts={slow}*PTS," + "crop=%d:%d:%d:%d" % acrop
-    args += ["-loop", "1", "-framerate", str(FPS), "-t", str(d + 0.2), "-i", bg,
-             "-loop", "1", "-framerate", str(FPS), "-t", str(d + 0.2), "-i", mask]
-    slide = "40+1100*pow(1-min(max(t-0.35\\,0)/0.35\\,1)\\,3)"
+    bef = os.path.join(AFTER, f"ba{n}_before.png")
+    aft = os.path.join(AFTER, f"ba{n}_after.png")
+    z = f"(1+0.04*t/{d})"
+    loop = ["-loop", "1", "-framerate", str(FPS), "-t", str(d + 0.2), "-i"]
+    args = ["ffmpeg", "-v", "error", "-y"] + loop + [bef] + loop + [aft] + loop + [bg] + loop + [mask]
+    # after panel: eases in from the right between 0.5 s and 1.1 s
+    slide = "40+1100*pow(1-min(max(t-0.5\\,0)/0.6\\,1)\\,3)"
+    panel = (f"scale=w='trunc(1000*{z}/2)*2':h=-2:eval=frame:flags=bicubic,crop=1000:740,"
+             "unsharp=5:5:0.4,setsar=1,format=rgba")
     fc = (
         "[3:v]format=gray,split[m1][m2];"
-        f"[0:v]crop=973:720:{bx}:0,scale=w='trunc(1000*{z}/2)*2':h=-2:eval=frame:flags=bicubic,"
-        "crop=1000:740,unsharp=5:5:0.5,eq=contrast=1.04:saturation=1.03,setsar=1,format=rgba[b0];"
-        f"[1:v]{acrop},scale=w='trunc(1000*{z}/2)*2':h=-2:eval=frame:flags=bicubic,"
-        "crop=1000:740,unsharp=5:5:0.6,eq=contrast=1.04:saturation=1.03,setsar=1,format=rgba[a0];"
+        f"[0:v]{panel}[b0];[1:v]{panel}[a0];"
         "[b0][m1]alphamerge[B];[a0][m2]alphamerge[A];"
         "[2:v][B]overlay=40:200[t1];"
         f"[t1][A]overlay=x='{slide}':y=1000"
     )
     if n == 0:
-        fc += ",fade=t=in:st=0:d=0.15:color=white"
+        fc += ",fade=t=in:st=0:d=0.3"
     fc += ",format=yuv420p"
     subprocess.run(args + ["-an", "-filter_complex", fc, "-r", str(FPS),
                            "-frames:v", str(round(d * FPS)), "-c:v", "libx264", "-crf", "15",
@@ -191,6 +175,8 @@ def render_shots():
         slow = SLOW_HOLD.get(i)
         if slow:
             z = "1"  # no punch-in on the closing shot: keep it calm
+        if i in CALM:
+            z = f"(1+0.04*t/{d})"
         if clip in LANDSCAPE:
             # blurred full-bleed background + framed close-up so faces are not cropped
             vf = (
@@ -210,6 +196,8 @@ def render_shots():
         vf += ",eq=contrast=1.05:saturation=1.05"
         if i in FLASH_AT:
             vf += ",fade=t=in:st=0:d=0.15:color=white"
+        if i == 0:
+            vf += ",fade=t=in:st=0:d=0.3"
         vf += ",format=yuv420p"
         subprocess.run(
             ["ffmpeg", "-v", "error", "-y", "-ss", str(ss), "-t", str(d + 0.1),
@@ -384,17 +372,17 @@ def end_card():
 def overlays():
     O = []  # (png, start, end, slide)
     s = shot_start
-    O.append((big_text("Wrinkles?", "ნაოჭები გაწუხებთ?", name="hook0"), 0.0, s(2), False))
-    O.append((big_text("Let's smooth\nthem out.", "მოდით, გავასწოროთ", name="hook1"), s(2), s(4), False))
+    O.append((big_text("Wrinkles?", "ნაოჭები გაწუხებთ?", name="hook0"), 0.15, s(1), False))
+    O.append((big_text("Let's smooth\nthem out.", "მოდით, გავასწოროთ", name="hook1"), s(1), s(2), False))
 
-    O.append((brand_top(), s(4), s(BA_FIRST), False))
+    O.append((brand_top(), s(2), s(BA_FIRST), False))
     O.append((caption("Personal consultation", "ინდივიდუალური კონსულტაცია", name="c0",
-                      pill="STEP 1  ·  ნაბიჯი 1"), s(4), s(5), True))
+                      pill="STEP 1  ·  ნაბიჯი 1"), s(2), s(3), True))
     O.append((caption("Precise mapping", "ზუსტი დაგეგმვა და მარკირება", name="c1",
-                      pill="STEP 2  ·  ნაბიჯი 2"), s(5), s(7), True))
+                      pill="STEP 2  ·  ნაბიჯი 2"), s(3), s(4), True))
     O.append((caption("Micro-injections", "მიკროინექციები", name="c2",
-                      pill="STEP 3  ·  ნაბიჯი 3"), s(7), s(9), True))
-    O.append((caption("Quick · ~15 minutes", "სწრაფი · დაახლ. 15 წუთი", name="c3"), s(9), s(10), True))
+                      pill="STEP 3  ·  ნაბიჯი 3"), s(4), s(6), True))
+    O.append((caption("Quick · ~15 minutes", "სწრაფი · დაახლ. 15 წუთი", name="c3"), s(6), s(7), True))
 
     b0, b1 = s(BA_FIRST), s(BA_FIRST + 4)
     O.append((ba_header(), b0, b1, False))
@@ -403,14 +391,14 @@ def overlays():
     for k, (en, ka) in enumerate(zones):
         t0, t1 = s(BA_FIRST + k), s(BA_FIRST + k + 1)
         O.append((ba_pill("BEFORE  ·  მანამდე", 224, (255, 255, 255, 235), DARK, f"pb{k}"), t0, t1, False))
-        O.append((ba_pill("AFTER  ·  შემდეგ", 1024, ROSE + (255,), WHITE, f"pa{k}"), t0 + 0.7, t1, False))
+        O.append((ba_pill("AFTER  ·  შემდეგ", 1024, ROSE + (255,), WHITE, f"pa{k}"), t0 + 1.0, t1, False))
         O.append((ba_zone(en, ka, f"z{k}"), t0 + 0.05, t1, False))
 
     O.append((caption("Visible in 3–14 days", "შედეგი 3–14 დღეში", name="f0",
-                      pill="RESULTS  ·  შედეგი"), s(14), s(15), True))
+                      pill="RESULTS  ·  შედეგი"), s(11), s(12), True))
     O.append((caption("Lasts 3–4 months", "ეფექტი გრძელდება 3–4 თვე", name="f1",
-                      pill="NATURAL LOOK  ·  ბუნებრივი იერი", y=1500), s(15), s(15) + 1.5, True))
-    O.append((end_card(), s(15) + 1.6, TOTAL, False))
+                      pill="NATURAL LOOK  ·  ბუნებრივი იერი", y=1500), s(12), s(12) + 1.5, True))
+    O.append((end_card(), s(12) + 1.6, TOTAL, False))
     return O
 
 
