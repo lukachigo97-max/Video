@@ -86,15 +86,16 @@ def draw_mixed(d, x, y, text, fe, fk, fill):
 # ---------------------------------------------------------------- shots
 # (clip, source start, duration)
 AFTER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "after")
-BA_D = 2.8  # seconds per before/after pair: long enough to compare
+BA_D = 2.6  # seconds per before/after pair: long enough to compare
 # pair n uses after/ba<n>_before.png and after/ba<n>_after.png (made by make_ba_stills.py)
 BA_N = 4
 
 # (clip, source start, duration); "BA<n>" = before/after pair n
 SHOTS = [
-    # hook: two calm shots, no flashes
-    ("brow", 1.6, 1.7),
-    ("frown", 1.2, 1.7),
+    # hook: three calm, large close-ups, each labelled with its wrinkle zone
+    ("brow", 1.6, 1.6),
+    ("squint", 0.9, 1.6),
+    ("frown", 1.2, 1.6),
     # procedure
     ("consult", 2.2, 2.0),
     ("lamp", 3.0, 2.0),
@@ -112,10 +113,13 @@ SHOTS = [
     ("recline", 5.75, 4.6),
 ]
 # shot index -> slow-motion factor; the shot then freezes on its last frame to fill its slot
-SLOW_HOLD = {12: 2.0}
+SLOW_HOLD = {13: 2.0}
 FLASH_AT = set()     # shot indices that start with a white flash
-CALM = {0, 1}        # no punch-in zoom, just a slow push
-BA_FIRST = 7
+CALM = {0, 1, 2}     # no punch-in zoom, just a slow push
+BA_FIRST = 8
+# hook shot index -> horizontal centre of the face in the 1280x720 source
+HOOK_CX = {0: 640, 1: 560, 2: 560}
+HOOK_Y = 380  # top of the enlarged hook frame (1080x1350)
 
 
 def ba_assets():
@@ -177,7 +181,18 @@ def render_shots():
             z = "1"  # no punch-in on the closing shot: keep it calm
         if i in CALM:
             z = f"(1+0.04*t/{d})"
-        if clip in LANDSCAPE:
+        if i in HOOK_CX:
+            # enlarged close-up: 576x720 of the source -> 1080x1350, over a blurred copy
+            x0 = max(0, min(1280 - 576, HOOK_CX[i] - 288))
+            vf = (
+                "split[bg][fg];"
+                "[bg]scale=-2:1920,crop=1080:1920,gblur=sigma=40,eq=brightness=-0.10:saturation=0.8[b];"
+                f"[fg]crop=576:720:{x0}:0,"
+                f"scale=w='trunc(1080*{z}/2)*2':h=-2:eval=frame:flags=bicubic,"
+                f"crop=1080:1350,unsharp=5:5:0.7[f];"
+                f"[b][f]overlay=0:{HOOK_Y}"
+            )
+        elif clip in LANDSCAPE:
             # blurred full-bleed background + framed close-up so faces are not cropped
             vf = (
                 "split[bg][fg];"
@@ -228,6 +243,23 @@ def save(im, name):
     p = os.path.join(WORK, name + ".png")
     im.save(p)
     return p
+
+
+def hook_label(ka, en, name):
+    """Zone label on the lower edge of the enlarged hook close-up: Georgian first."""
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    fk, fe = font(F_KA_BOLD, 50), font(F_EN_BOLD, 32)
+    w = max(d.textlength(ka, font=fk), d.textlength(en, font=fe)) + 90
+    x0, y0 = (W - w) / 2, HOOK_Y + 1350 - 200
+    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rounded_rectangle((x0, y0 + 8, x0 + w, y0 + 158), 40, fill=(0, 0, 0, 100))
+    im = Image.alpha_composite(im, sh.filter(ImageFilter.GaussianBlur(18)))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((x0, y0, x0 + w, y0 + 150), 40, fill=(255, 255, 255, 244))
+    d.text((W / 2, y0 + 56), ka, font=fk, fill=ROSE, anchor="mm")
+    d.text((W / 2, y0 + 112), en, font=fe, fill=DARK, anchor="mm")
+    return save(im, name)
 
 
 def big_text(en, ka, cy=1520, name="big", size=130):
@@ -372,22 +404,27 @@ def end_card():
 def overlays():
     O = []  # (png, start, end, slide)
     s = shot_start
-    O.append((big_text("Wrinkles?", "ნაოჭები გაწუხებთ?", name="hook0"), 0.15, s(1), False))
-    O.append((big_text("Let's smooth\nthem out.", "მოდით, გავასწოროთ", name="hook1"), s(1), s(2), False))
+    O.append((big_text("Wrinkles?", "ნაოჭები გაწუხებთ?", cy=150, name="hook0", size=120),
+              0.15, s(3), False))
+    hook = [("ნაოჭები შუბლზე", "Forehead lines"),
+            ("ნაოჭები თვალების გარშემო", "Lines around the eyes"),
+            ("ნაოჭები წარბებს შორის", "Lines between the brows")]
+    for k, (ka, en) in enumerate(hook):
+        O.append((hook_label(ka, en, f"hl{k}"), s(k) + 0.15, s(k + 1), True))
 
-    O.append((brand_top(), s(2), s(BA_FIRST), False))
+    O.append((brand_top(), s(3), s(BA_FIRST), False))
     O.append((caption("Personal consultation", "ინდივიდუალური კონსულტაცია", name="c0",
-                      pill="STEP 1  ·  ნაბიჯი 1"), s(2), s(3), True))
+                      pill="STEP 1  ·  ნაბიჯი 1"), s(3), s(4), True))
     O.append((caption("Precise mapping", "ზუსტი დაგეგმვა და მარკირება", name="c1",
-                      pill="STEP 2  ·  ნაბიჯი 2"), s(3), s(4), True))
+                      pill="STEP 2  ·  ნაბიჯი 2"), s(4), s(5), True))
     O.append((caption("Micro-injections", "მიკროინექციები", name="c2",
-                      pill="STEP 3  ·  ნაბიჯი 3"), s(4), s(6), True))
-    O.append((caption("Quick · ~15 minutes", "სწრაფი · დაახლ. 15 წუთი", name="c3"), s(6), s(7), True))
+                      pill="STEP 3  ·  ნაბიჯი 3"), s(5), s(7), True))
+    O.append((caption("Quick · ~15 minutes", "სწრაფი · დაახლ. 15 წუთი", name="c3"), s(7), s(8), True))
 
     b0, b1 = s(BA_FIRST), s(BA_FIRST + 4)
     O.append((ba_header(), b0, b1, False))
-    zones = [("Forehead lines", "შუბლის ნაოჭები"), ("Frown lines", "წარბშორისი ნაოჭები"),
-             ("Crow's feet", "„ყვავის ფეხები“"), ("Chin", "ნიკაპი")]
+    zones = [("Forehead", "ნაოჭები შუბლზე"), ("Between the brows", "ნაოჭები წარბებს შორის"),
+             ("Around the eyes", "ნაოჭები თვალების გარშემო"), ("Chin", "ნიკაპი")]
     for k, (en, ka) in enumerate(zones):
         t0, t1 = s(BA_FIRST + k), s(BA_FIRST + k + 1)
         O.append((ba_pill("BEFORE  ·  მანამდე", 224, (255, 255, 255, 235), DARK, f"pb{k}"), t0, t1, False))
@@ -395,10 +432,10 @@ def overlays():
         O.append((ba_zone(en, ka, f"z{k}"), t0 + 0.05, t1, False))
 
     O.append((caption("Visible in 3–14 days", "შედეგი 3–14 დღეში", name="f0",
-                      pill="RESULTS  ·  შედეგი"), s(11), s(12), True))
+                      pill="RESULTS  ·  შედეგი"), s(12), s(13), True))
     O.append((caption("Lasts 3–4 months", "ეფექტი გრძელდება 3–4 თვე", name="f1",
-                      pill="NATURAL LOOK  ·  ბუნებრივი იერი", y=1500), s(12), s(12) + 1.5, True))
-    O.append((end_card(), s(12) + 1.6, TOTAL, False))
+                      pill="NATURAL LOOK  ·  ბუნებრივი იერი", y=1500), s(13), s(13) + 1.5, True))
+    O.append((end_card(), s(13) + 1.6, TOTAL, False))
     return O
 
 
